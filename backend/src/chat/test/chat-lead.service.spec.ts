@@ -98,6 +98,7 @@ describe('ChatLeadService', () => {
       expect((repo.find as jest.Mock).mock.calls[0][0].where).toEqual({ status: 'active' })
       expect((repo.count as jest.Mock).mock.calls[0][0]).toEqual({ where: { status: 'active' } })
       expect(result.pageCount).toBe(1)
+      expect(result.total).toBe(3)
       // stats status filtresinden etkilenmez
       expect(result.stats.total).toBe(60)
     })

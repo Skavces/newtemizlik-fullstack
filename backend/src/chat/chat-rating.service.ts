@@ -46,7 +46,7 @@ export class ChatRatingService {
 
   async findAllWithStats(
     page = 1,
-  ): Promise<{ stats: RatingStats; ratings: ChatRating[]; page: number; pageCount: number }> {
+  ): Promise<{ stats: RatingStats; ratings: ChatRating[]; page: number; pageCount: number; total: number }> {
     const [ratings, grouped] = await Promise.all([
       this.repo.find({ order: { createdAt: 'DESC' }, take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
       this.repo
@@ -72,6 +72,7 @@ export class ChatRatingService {
       ratings,
       page,
       pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+      total,
     }
   }
 }

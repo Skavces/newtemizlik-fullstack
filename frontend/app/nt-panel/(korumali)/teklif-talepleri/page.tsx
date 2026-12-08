@@ -1,29 +1,27 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronDown, Clock, Inbox, PhoneCall, Trash2, Trophy, XCircle, Phone, Droplets, MapPin, Ruler } from 'lucide-react'
+import Image from 'next/image'
 import { findServiceAnyState, SERVICE_CATEGORIES, type ServiceCategory } from '@/lib/services'
 import { getQuoteAdminList, updateQuoteStatus, deleteQuoteRequest, type QuoteAdminListParams } from '@/lib/panelApi'
-import { dayRangeToIso, formatDateTime } from '@/lib/date'
+import { dayRangeToIso, formatDateTimeDot } from '@/lib/date'
 import { formatStoredPhone } from '@/lib/phone'
 import { applyPagedResult } from '@/lib/adminPaging'
 import { useLatestFetch } from '@/lib/useLatestFetch'
 import { STATUS_META } from '@/lib/quoteStatus'
 import { useToast } from '@/components/panel/ToastProvider'
 import { useConfirm } from '@/components/panel/ConfirmProvider'
-import AdminStatCard from '@/components/panel/AdminStatCard'
+import AdminPageHeader from '@/components/panel/AdminPageHeader'
+import ActionArrow from '@/components/panel/ActionArrow'
+import { AdminTable } from '@/components/panel/AdminTable'
+import { AdminFilter } from '@/components/panel/AdminToolbar'
+import RowMenu from '@/components/panel/RowMenu'
 import AdminTabs from '@/components/panel/AdminTabs'
 import AdminDateRange from '@/components/panel/AdminDateRange'
 import AdminPager from '@/components/panel/AdminPager'
 import type { QuoteAdminListResponse, QuoteRequest, QuoteStatus } from '@/types/api'
 
-const STATUS_TABS = [
-  { id: 'all', label: 'Tümü' },
-  { id: 'new', label: 'Yeni' },
-  { id: 'contacted', label: 'İletişime Geçildi' },
-  { id: 'won', label: 'Kazanıldı' },
-  { id: 'lost', label: 'Kaybedildi' },
-]
+const STATUS_OPTIONS = Object.entries(STATUS_META) as [QuoteStatus, (typeof STATUS_META)[QuoteStatus]][]
 
 const CATEGORY_TABS = [
   { id: 'all', label: 'Tüm hizmetler' },
@@ -47,85 +45,42 @@ function RequestRow({
   onDelete: (id: string) => void
   deleting: boolean
 }) {
-  const meta = STATUS_META[request.status]
-  const StatusIcon = meta.icon
-
   return (
-    <div className="rounded-2xl p-5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <p className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {request.adSoyad ?? '(anonimleştirildi)'}
-            </p>
-            <span
-              className="rounded-md px-2 py-0.5 text-xs font-semibold"
-              style={{ background: 'var(--bg-body)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
-            >
-              {serviceLabel(request.hizmet)}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-sm" style={{ color: 'var(--text-muted)' }}>
-            {request.telefon && (
-              <a href={`tel:+${request.telefon}`} className="flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
-                <Phone size={13} /> {formatStoredPhone(request.telefon)}
-              </a>
-            )}
-            {request.ePosta && <span>{request.ePosta}</span>}
-            {request.panelAdeti != null && <span>{request.panelAdeti} panel</span>}
-            {request.sahaMegavati != null && <span>{Number(request.sahaMegavati)} MW</span>}
-            {request.suUlasimi != null && (
-              <span className="flex items-center gap-1.5">
-                <Droplets size={13} /> Su {request.suUlasimi ? 'Var' : 'Yok'}
-              </span>
-            )}
-            {request.metrekare != null && (
-              <span className="flex items-center gap-1.5">
-                <Ruler size={13} /> ~{request.metrekare} m²
-              </span>
-            )}
-            {request.lokasyon && (
-              <span className="flex items-center gap-1.5">
-                <MapPin size={13} /> {request.lokasyon}
-              </span>
-            )}
-          </div>
-          <p className="mt-2 text-xs" style={{ color: 'var(--text-faint)' }}>{formatDateTime(request.createdAt)}</p>
+    <>
+      <div role="cell" className="p-quote-owner">
+        <div className="p-quote-name">
+          <span className="p-list-title">{request.adSoyad ?? '(anonimleştirildi)'}</span>
+          <span className="p-admin-badge">{serviceLabel(request.hizmet)}</span>
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="relative">
-            <select
-              value={request.status}
-              onChange={(e) => onStatusChange(request.id, e.target.value as QuoteStatus)}
-              className="appearance-none rounded-lg py-1.5 pr-7 pl-7 text-sm font-semibold"
-              style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-body)', color: meta.color }}
-            >
-              {(Object.entries(STATUS_META) as [QuoteStatus, typeof meta][]).map(([value, m]) => (
-                <option key={value} value={value}>{m.label}</option>
-              ))}
-            </select>
-            <StatusIcon size={13} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2" style={{ color: meta.color }} />
-            <ChevronDown size={13} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2" style={{ color: 'var(--text-faint)' }} />
-          </div>
-          <button
-            onClick={() => onDelete(request.id)}
-            disabled={deleting}
-            className="rounded-lg p-2 disabled:opacity-40"
-            style={{ color: 'var(--text-faint)' }}
-            aria-label="Talebi sil"
-          >
-            <Trash2 size={16} />
-          </button>
+        <div className="p-quote-info p-muted-copy">
+          {request.telefon && <a href={`tel:+${request.telefon}`}>{formatStoredPhone(request.telefon)}</a>}
+          {request.ePosta && <span>{request.ePosta}</span>}
+          {request.panelAdeti != null && <span>{request.panelAdeti} panel</span>}
+          {request.sahaMegavati != null && <span>{Number(request.sahaMegavati)} MW</span>}
+          {request.suUlasimi != null && <span>Su {request.suUlasimi ? 'Var' : 'Yok'}</span>}
+          {request.metrekare != null && <span>~{request.metrekare} m²</span>}
+          {request.lokasyon && <span>{request.lokasyon}</span>}
         </div>
       </div>
-    </div>
+      <div role="cell" className="p-table-date">{formatDateTimeDot(request.createdAt)}</div>
+      <div role="cell" className="p-quote-status">
+        <select aria-label="Talep durumu" value={request.status} disabled={deleting}
+          onChange={(event) => onStatusChange(request.id, event.target.value as QuoteStatus)}
+          style={{ color: STATUS_META[request.status].color }}>
+          {STATUS_OPTIONS.map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </div>
+      <div role="cell" className="p-table-actions">
+        <RowMenu onDelete={() => onDelete(request.id)} disabled={deleting} />
+      </div>
+    </>
   )
 }
 
 export default function TeklifTalepleriPage() {
   const [data, setData] = useState<QuoteAdminListResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<string>('all')
@@ -148,11 +103,15 @@ export default function TeklifTalepleriPage() {
 
   useEffect(() => {
     const seq = dataFetch.next()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true)
+    setFailed(false)
     getQuoteAdminList(query())
       .then((result) => {
         if (!dataFetch.isCurrent(seq)) return
         applyPagedResult(result.requests, result, setPage, setData)
       })
+      .catch(() => { if (dataFetch.isCurrent(seq)) setFailed(true) })
       .finally(() => {
         if (!dataFetch.isCurrent(seq)) return
         setLoading(false)
@@ -185,6 +144,7 @@ export default function TeklifTalepleriPage() {
       await updateQuoteStatus(id, nextStatus)
     } catch {
       showToast('error', 'Durum güncellenemedi.')
+    } finally {
       setRefreshTick((t) => t + 1)
     }
   }
@@ -203,66 +163,66 @@ export default function TeklifTalepleriPage() {
     }
   }
 
-  if (loading) {
-    return <div className="py-20 text-center" style={{ color: 'var(--text-muted)' }}>Yükleniyor...</div>
-  }
-
   const stats = data?.stats ?? { total: 0, new: 0, contacted: 0, won: 0, lost: 0 }
   const requests = data?.requests ?? []
+  const filtered = status !== 'all' || category !== 'all' || !!fromDay || !!toDay
+
+  function clearFilters() {
+    setStatus('all')
+    setCategory('all')
+    changeDates('', '')
+  }
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Teklif Talepleri</h1>
-        <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>{stats.total} talep · iletişim formundan gelenler</p>
+    <div className="p-admin-list">
+      <AdminPageHeader title="Teklif talepleri" description={`${stats.total} talep · İletişim formundan gelenler.`} actions={
+        <a href="/iletisim" target="_blank" rel="noopener noreferrer" className="p-button">
+          İletişim sayfasını gör <ActionArrow direction="up-right" />
+        </a>
+      } />
+
+      <div className="p-admin-filters">
+        <AdminTabs label="Talep durumuna göre filtrele" value={status} onChange={changeStatus} items={[
+          { id: 'all', label: `Tüm talepler · ${stats.total}` },
+          ...STATUS_OPTIONS.map(([id, { label }]) => ({ id, label: `${label} · ${stats[id]}` })),
+        ]} />
+        <AdminFilter name="category" label="Hizmet kategorisi" value={category} onChange={changeCategory}>
+          {CATEGORY_TABS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </AdminFilter>
+        <AdminDateRange from={fromDay} to={toDay} onChange={changeDates} />
       </div>
 
-      {stats.total === 0 ? (
-        <div className="py-20 text-center" style={{ color: 'var(--text-muted)' }}>
-          <Inbox size={36} className="mx-auto mb-3" style={{ color: 'var(--text-faint)' }} />
-          <p>Henüz teklif talebi yok.</p>
-        </div>
-      ) : (
-        <>
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <AdminStatCard label="Toplam" value={stats.total} icon={Inbox} dense />
-            <AdminStatCard label="Yeni" value={stats.new} icon={Clock} dense />
-            <AdminStatCard label="İletişimde" value={stats.contacted} icon={PhoneCall} dense />
-            <AdminStatCard label="Kazanıldı" value={stats.won} icon={Trophy} dense />
-            <AdminStatCard label="Kaybedildi" value={stats.lost} icon={XCircle} dense />
-          </div>
+      {failed && <div className="p-admin-retry">
+        <p className="p-login-error" role="alert">Teklif talepleri yüklenemedi.</p>
+        <button type="button" className="p-button" onClick={() => setRefreshTick((tick) => tick + 1)}>Tekrar dene</button>
+      </div>}
 
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <AdminTabs items={STATUS_TABS} value={status} onChange={changeStatus} size="sm" wrap />
-            <AdminDateRange from={fromDay} to={toDay} onChange={changeDates} />
+      <AdminTable kind="quote" columns={['Talep sahibi', 'Tarih', 'Durum', 'İşlemler']} items={requests}
+        renderCells={(request) => (
+          <RequestRow request={request} onStatusChange={handleStatusChange} onDelete={handleDelete} deleting={deletingId === request.id} />
+        )}
+        summary={data && <AdminPager {...data} noun="talebin" onChange={setPage} disabled={loading} />}
+        empty={loading ? <p role="status">Yükleniyor…</p> : failed ? null : stats.total === 0 ? (
+          <div className="p-quote-empty">
+            <Image src="/panel/icons/inbox-empty.svg" alt="" width={48} height={48} unoptimized />
+            <h2>Henüz teklif talebi yok</h2>
+            <p>İletişim formundan gelen yeni talepler burada listelenecek.</p>
+            <a href="/iletisim" target="_blank" rel="noopener noreferrer" className="p-button">
+              İletişim formunu görüntüle <ActionArrow direction="up-right" />
+            </a>
+            {filtered && <button type="button" className="p-button" onClick={clearFilters}>Filtreleri temizle</button>}
           </div>
-          <div className="mb-4">
-            <AdminTabs items={CATEGORY_TABS} value={category} onChange={changeCategory} size="xs" wrap />
-          </div>
+        ) : (
+          <>
+            <p>Filtreyle eşleşen talep yok.</p>
+            <button type="button" className="p-button" onClick={clearFilters}>Filtreleri temizle</button>
+          </>
+        )} />
 
-          {requests.length === 0 ? (
-            <div className="py-16 text-center" style={{ color: 'var(--text-muted)' }}>
-              <p>Filtreyle eşleşen talep yok.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {requests.map((r) => (
-                <RequestRow
-                  key={r.id}
-                  request={r}
-                  onStatusChange={handleStatusChange}
-                  onDelete={handleDelete}
-                  deleting={deletingId === r.id}
-                />
-              ))}
-            </div>
-          )}
-
-          <div className="mt-6">
-            <AdminPager page={data?.page ?? 1} pageCount={data?.pageCount ?? 1} onChange={setPage} />
-          </div>
-        </>
-      )}
+      <div className="p-quote-footnote p-muted-copy">
+        <strong>Talepler</strong>
+        <p>Yeni başvuruları bu ekrandan inceleyip yönetebilirsiniz.</p>
+      </div>
     </div>
   )
 }

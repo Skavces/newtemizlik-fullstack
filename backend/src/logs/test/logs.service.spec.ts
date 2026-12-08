@@ -110,11 +110,13 @@ describe('LogsService', () => {
       const { service, repo } = makeService()
       const from = new Date('2026-07-01T00:00:00.000Z')
       const to = new Date('2026-07-15T23:59:59.999Z')
-      await service.findAllWithStats(undefined, 1, { from, to })
+      ;(repo.count as jest.Mock).mockResolvedValueOnce(7).mockResolvedValueOnce(120)
+      const result = await service.findAllWithStats(undefined, 1, { from, to })
       const where = (repo.find as jest.Mock).mock.calls[0][0].where
       expect(where).toEqual({ createdAt: Between(from, to) })
-      // pageCount aynı filtreli where ile sayılır
       expect((repo.count as jest.Mock).mock.calls[0][0]).toEqual({ where })
+      expect(result.total).toBe(7)
+      expect(result.stats.total).toBe(120)
     })
 
     it('level ve tek uçlu tarih birlikte uygulanır', async () => {
@@ -137,6 +139,7 @@ describe('LogsService', () => {
       const { service } = makeService()
       const result = await service.findAllWithStats()
       expect(result.pageCount).toBe(1)
+      expect(result.total).toBe(0)
     })
   })
 

@@ -6,38 +6,18 @@ interface AdminDateRangeProps {
   onChange: (from: string, to: string) => void
 }
 
-// Değerler her zaman YYYY-MM-DD (native <input type="date"> formatı). ISO'ya
-// çevirme (gün sınırlarını hesaplama) çağıranın işi — bkz. lib/date.ts
-// dayRangeToIso. Backend'in beklediği from/to konvansiyonu bunu gerektiriyor.
+// Native date inputs use YYYY-MM-DD. The caller converts local day boundaries for the API.
 export default function AdminDateRange({ from, to, onChange }: AdminDateRangeProps) {
-  const hasValue = from || to
-
   return (
-    <div className="flex items-center gap-2">
-      <input
-        type="date"
-        value={from}
-        max={to || undefined}
-        onChange={(e) => onChange(e.target.value, to)}
-        className="rounded-lg px-3 py-1.5 text-sm"
-        style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-primary)' }}
-      />
-      <span style={{ color: 'var(--text-muted)' }}>–</span>
-      <input
-        type="date"
-        value={to}
-        min={from || undefined}
-        onChange={(e) => onChange(from, e.target.value)}
-        className="rounded-lg px-3 py-1.5 text-sm"
-        style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-primary)' }}
-      />
-      {hasValue && (
-        <button
-          onClick={() => onChange('', '')}
-          aria-label="Tarih filtresini temizle"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          <X size={16} />
+    <div className="p-date-range" role="group" aria-label="Tarih aralığı">
+      <input type="date" aria-label="Başlangıç tarihi" value={from} max={to || undefined}
+        onChange={(event) => onChange(event.target.value, to)} />
+      <span aria-hidden="true">—</span>
+      <input type="date" aria-label="Bitiş tarihi" value={to} min={from || undefined}
+        onChange={(event) => onChange(from, event.target.value)} />
+      {(from || to) && (
+        <button type="button" onClick={() => onChange('', '')} aria-label="Tarih filtresini temizle">
+          <X size={14} aria-hidden="true" />
         </button>
       )}
     </div>

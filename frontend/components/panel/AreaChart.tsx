@@ -3,140 +3,91 @@
 import { useState, type PointerEvent } from 'react'
 import type { UmamiMetric } from '@/types/api'
 
-interface AreaChartSeries {
-  label: string
-  color: string
-  points: UmamiMetric[]
-}
-
 interface AreaChartProps {
-  series: AreaChartSeries[]
-  height?: number
-  formatX?: (x: string) => string
+  series: { label: string; color: string; points: UmamiMetric[] }[]
+  formatX: (x: string) => string
 }
 
-// Bağımlılıksız SVG alan grafiği — panelin diğer tüm primitive'leri (Tabs,
-// Pager, DateRange, StatCard) gibi elde yazıldı, recharts/chart.js eklenmedi
-// (bkz. Faz 5 planı). Boş seri render edilmez, "veri yok" durumunu çağıran
-// sayfa yönetir.
-const VIEWPORT_WIDTH = 600
-const TOP_PADDING = 12
+const WIDTH = 600
+const HEIGHT = 212
+const TOP = 20
+const BASE = 190
 
-export default function AreaChart({ series, height = 220, formatX }: AreaChartProps) {
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+export default function AreaChart({ series, formatX }: AreaChartProps) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const axis = series.reduce<UmamiMetric[]>((longest, { points }) => points.length > longest.length ? points : longest, [])
+  const length = axis.length
+  if (!length) return null
 
-  const length = Math.max(0, ...series.map((s) => s.points.length))
-  if (length === 0) return null
-
-  const maxY = Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.y)))
-  const stepX = length > 1 ? VIEWPORT_WIDTH / (length - 1) : VIEWPORT_WIDTH
-  const usableHeight = height - TOP_PADDING
-
-  function toCoords(points: UmamiMetric[]) {
-    const coords = points.map((p, i) => ({
-      x: i * stepX,
-      y: TOP_PADDING + usableHeight - (p.y / maxY) * usableHeight,
-    }))
-    // Tek nokta (ör. "Bugün" aralığında henüz tek saatlik veri varken) bir
-    // M komutuna indirgenir ve SVG hiçbir şey çizmez — genişliğe yayılmış
-    // yatay bir çizgi/alan olarak göster.
-    return coords.length === 1 ? [coords[0], { x: VIEWPORT_WIDTH, y: coords[0].y }] : coords
-  }
-
-  function areaPath(points: UmamiMetric[]) {
-    const pts = toCoords(points)
-    if (pts.length === 0) return ''
-    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
-    return `${line} L${pts[pts.length - 1].x},${height} L${pts[0].x},${height} Z`
-  }
+  const hoverIndex = activeIndex === null ? null : Math.min(activeIndex, length - 1)
+  const max = Math.max(1, ...series.flatMap(({ points }) => points.map(({ y }) => y)))
+  const step = WIDTH / Math.max(1, length - 1)
+  const hoverX = hoverIndex === null ? 0 : (hoverIndex * step / WIDTH) * 100
+  const ticks = length <= 7 ? axis.map((_, index) => index) : [0, Math.floor((length - 1) / 2), length - 1]
 
   function linePath(points: UmamiMetric[]) {
-    return toCoords(points)
-      .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`)
-      .join(' ')
+    const yAt = (value: number) => BASE - value / max * (BASE - TOP - 10)
+    const coords = points.map(({ y }, index) => `${index * step},${yAt(y)}`)
+    if (points.length === 1) coords.push(`${WIDTH},${yAt(points[0].y)}`)
+    return coords.length ? `M${coords.join(' L')}` : ''
   }
 
-  function handlePointerMove(e: PointerEvent<SVGRectElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const relX = ((e.clientX - rect.left) / rect.width) * VIEWPORT_WIDTH
-    const idx = Math.round(relX / stepX)
-    setHoverIndex(Math.min(length - 1, Math.max(0, idx)))
+  function move(event: PointerEvent<SVGRectElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - rect.left) * WIDTH / rect.width
+    setActiveIndex(Math.max(0, Math.min(length - 1, Math.round(x / step))))
   }
-
-  const tickIndexes = length > 1 ? [0, Math.floor((length - 1) / 2), length - 1] : [0]
-  const label = (x: string | undefined) => (x === undefined ? '' : formatX ? formatX(x) : x)
-  const hoverX = hoverIndex === null ? null : (hoverIndex / Math.max(1, length - 1)) * 100
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${VIEWPORT_WIDTH} ${height}`} preserveAspectRatio="none" className="w-full" style={{ height }}>
-        <defs>
-          {/* id, seri etiketiyle DEĞİL indeksle üretilir: Türkçe/boşluklu bir
-              label ("Sayfa Görüntülenme") geçersiz bir HTML id üretir, url(#..)
-              referansı çözülemez ve tarayıcı dolguyu siyaha düşürür (canlı
-              doğrulamada yakalandı — bkz. Faz 5 planı). */}
-          {series.map((s, i) => (
-            <linearGradient key={i} id={`nt-area-grad-${i}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.35" />
-              <stop offset="100%" stopColor={s.color} stopOpacity="0" />
-            </linearGradient>
-          ))}
-        </defs>
-        {series.map((s, i) => (
-          <path key={`area-${i}`} d={areaPath(s.points)} fill={`url(#nt-area-grad-${i})`} stroke="none" />
+    <div className="p-trend-chart">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+        {[20, 70, 120, 170].map((y) => (
+          <line key={y} x2={WIDTH} y1={y} y2={y} stroke="var(--p-chart-grid)" vectorEffect="non-scaling-stroke" />
         ))}
-        {series.map((s, i) => (
-          <path key={`line-${i}`} d={linePath(s.points)} fill="none" stroke={s.color} strokeWidth={2} />
+        {series.map(({ label, points, color }, index) => (
+          <path key={label} d={linePath(points)} fill="none" stroke={color}
+            strokeWidth={index === 0 ? 2.5 : 2} vectorEffect="non-scaling-stroke" />
         ))}
         {hoverIndex !== null && (
-          <line
-            x1={hoverIndex * stepX}
-            x2={hoverIndex * stepX}
-            y1={0}
-            y2={height}
-            stroke="var(--border-subtle)"
-            strokeWidth={1}
-          />
+          <line x1={hoverIndex * step} x2={hoverIndex * step} y2={HEIGHT}
+            stroke="var(--p-border)" vectorEffect="non-scaling-stroke" />
         )}
-        <rect
-          x={0}
-          y={0}
-          width={VIEWPORT_WIDTH}
-          height={height}
-          fill="transparent"
-          onPointerMove={handlePointerMove}
-          onPointerLeave={() => setHoverIndex(null)}
-        />
+        <rect width={WIDTH} height={HEIGHT} fill="transparent" onPointerMove={move} onPointerLeave={() => setActiveIndex(null)} />
       </svg>
 
-      {hoverX !== null && hoverIndex !== null && (
-        <div
-          className="pointer-events-none absolute z-10 rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
-          style={{
-            left: `${hoverX}%`,
-            top: 0,
-            transform: `translate(${hoverX < 15 ? '0%' : hoverX > 85 ? '-100%' : '-50%'}, 0)`,
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <p className="mb-0.5 font-semibold" style={{ color: 'var(--text-muted)' }}>
-            {label(series[0]?.points[hoverIndex]?.x)}
-          </p>
-          {series.map((s) => (
-            <p key={s.label} style={{ color: s.color }}>
-              {s.label}: {(s.points[hoverIndex]?.y ?? 0).toLocaleString('tr-TR')}
+      {hoverIndex !== null && (
+        <div className="p-chart-tooltip" aria-hidden="true" style={{
+          left: `${hoverX}%`,
+          transform: `translateX(${hoverX < 25 ? '0%' : hoverX > 75 ? '-100%' : '-50%'})`,
+        }}>
+          <p>{formatX(axis[hoverIndex].x)}</p>
+          {series.map(({ label, color, points }) => (
+            <p key={label}>
+              <span className="p-chart-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+              {label}: {points[hoverIndex]?.y.toLocaleString('tr-TR') ?? '—'}
             </p>
           ))}
         </div>
       )}
 
-      <div className="mt-1 flex justify-between text-xs" style={{ color: 'var(--text-faint)' }}>
-        {tickIndexes.map((i) => (
-          <span key={i}>{label(series[0]?.points[i]?.x)}</span>
-        ))}
+      <div className="p-chart-ticks" aria-hidden="true">
+        {ticks.map((index) => <span key={index}>{formatX(axis[index].x)}</span>)}
       </div>
+      <ul className="p-chart-legend">
+        {series.map(({ label, color }) => (
+          <li key={label}>
+            <span className="p-chart-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+            {label}
+          </li>
+        ))}
+      </ul>
+      <ul className="sr-only">
+        {axis.map(({ x }, index) => (
+          <li key={index}>{formatX(x)} {series.map(({ label, points }) => (
+            <span key={label}>{label} {points[index]?.y.toLocaleString('tr-TR') ?? '—'} </span>
+          ))}</li>
+        ))}
+      </ul>
     </div>
   )
 }

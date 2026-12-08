@@ -101,11 +101,10 @@ export interface LogStats {
   warns24h: number
 }
 
-// GET /api/quote/admin/all ve GET /api/logs/admin/all ortak sayfalama şekli:
-// sabit 50'lik sayfa, backend `total`/`filteredTotal` döndürmez, yalnızca
-// pageCount (ceil(filteredTotal/50), min 1). `stats` her zaman filtresiz/
-// global sayılardır — bkz. src/common/pagination.ts.
+// Teklif, log, görüşme ve değerlendirme listelerinde total filtreli,
+// stats.total ise global toplamdır. Sayfa boyutu 50'dir.
 export interface PagedMeta {
+  total: number
   page: number
   pageCount: number
 }

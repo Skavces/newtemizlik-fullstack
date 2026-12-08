@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import ActionArrow from '@/components/panel/ActionArrow'
 import AdminPageHeader from '@/components/panel/AdminPageHeader'
 import {
   get2faStatus,
@@ -39,25 +40,6 @@ const contentLinks = [
   { label: 'Sıkça sorulan sorular', key: 'faqCount', unit: 'soru', href: '/nt-panel/sss' },
   { label: 'Referanslar', key: 'referenceCount', unit: 'firma', href: '/nt-panel/referanslar' },
 ] as const
-
-function ActionArrow({ direction = 'right' }: { direction?: 'right' | 'up-right' }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="p-action-arrow"
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={direction === 'up-right' ? 'M3 9l6-6M4 3h5v5' : 'M1.5 6h9M7 2.5 10.5 6 7 9.5'} />
-    </svg>
-  )
-}
 
 function getGreeting(hour: number): string {
   if (hour >= 5 && hour < 12) return 'Günaydın'

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, useRef, type ReactNode } from 'react'
 import type { DragEndEvent } from '@dnd-kit/core'
 import Link from 'next/link'
 import RowMenu from './RowMenu'
@@ -14,26 +14,35 @@ export function AdminTable<T extends { id: string }>({
   sortable,
   canDrag,
   onDragEnd,
+  renderDetail,
+  onRowClick,
 }: {
-  kind: 'blog' | 'faq' | 'references'
+  kind: 'blog' | 'faq' | 'references' | 'quote' | 'chat' | 'rating' | 'log'
   columns: string[]
   items: T[]
   renderCells: (item: T) => ReactNode
-  summary: string
+  summary?: ReactNode
   empty: ReactNode
-  sortable: boolean
-  canDrag: boolean
-  onDragEnd: (event: DragEndEvent) => void
+  sortable?: boolean
+  canDrag?: boolean
+  onDragEnd?: (event: DragEndEvent) => void
+  renderDetail?: (item: T) => ReactNode
+  onRowClick?: (item: T) => void
 }) {
+  const dismissingMenu = useRef(false)
   const table = (
     <div role="table" aria-label={columns[0]} className={`p-list-table p-list-table-${kind}`}>
       <div role="row" className="p-list-row p-list-head">
-        <div role="columnheader" aria-label="Sıralama" />
-        {columns.map((label) => <div role="columnheader" key={label}>{label}</div>)}
+        {onDragEnd && <div role="columnheader" aria-label="Sıralama" />}
+        {columns.map((label) => (
+          <div role="columnheader" key={label}>
+            {!onDragEnd && label === 'İşlemler' ? <span className="sr-only">{label}</span> : label}
+          </div>
+        ))}
       </div>
       {items.map((item) => {
         const cells = renderCells(item)
-        return sortable ? (
+        return sortable && onDragEnd ? (
           <SortableItem key={item.id} id={item.id}>
             {({ setNodeRef, style, dragHandleProps }) => (
               <div role="row" className="p-list-row" ref={setNodeRef} style={style}>
@@ -43,10 +52,23 @@ export function AdminTable<T extends { id: string }>({
             )}
           </SortableItem>
         ) : (
-          <div role="row" className="p-list-row" key={item.id}>
-            <DragCell filtered />
-            {cells}
-          </div>
+          <Fragment key={item.id}>
+            <div role="row" className="p-list-row"
+              onPointerDownCapture={onRowClick && ((event) => {
+                // Native light dismissal can close the popover before click fires.
+                dismissingMenu.current = Boolean(event.currentTarget.ownerDocument.querySelector('.p-row-menu:popover-open'))
+              })}
+              onClick={onRowClick && ((event) => {
+                if (event.detail > 0 && dismissingMenu.current) return
+                if (event.target instanceof Element && !event.target.closest('button, a, select, input, [role="menu"]')) {
+                  onRowClick(item)
+                }
+              })}>
+              {onDragEnd && <DragCell filtered />}
+              {cells}
+            </div>
+            {renderDetail?.(item)}
+          </Fragment>
         )
       })}
     </div>
@@ -54,13 +76,13 @@ export function AdminTable<T extends { id: string }>({
 
   return (
     <div className="p-card p-list-card">
-      {sortable ? (
+      {sortable && onDragEnd ? (
         <SortableList ids={items.map(({ id }) => id)} onDragEnd={(event) => { if (canDrag) onDragEnd(event) }}>
           {table}
         </SortableList>
       ) : table}
-      {items.length === 0 && <div className="p-list-empty">{empty}</div>}
-      <div className="p-list-summary" role="status">{summary}</div>
+      {items.length === 0 && empty && <div className="p-list-empty">{empty}</div>}
+      {typeof summary === 'string' ? <div className="p-list-summary" role="status">{summary}</div> : summary}
     </div>
   )
 }

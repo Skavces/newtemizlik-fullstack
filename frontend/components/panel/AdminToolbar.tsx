@@ -37,7 +37,7 @@ export function AdminFilter({
   onChange,
   children,
 }: {
-  name: 'status' | 'scope' | 'date'
+  name: 'status' | 'scope' | 'date' | 'range' | 'category'
   label: string
   value: string
   onChange: (value: string) => void

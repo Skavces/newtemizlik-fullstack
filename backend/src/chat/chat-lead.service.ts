@@ -60,7 +60,7 @@ export class ChatLeadService {
     page = 1,
     status?: 'active' | 'whatsapp',
     range: DateRange = {},
-  ): Promise<{ stats: LeadStats; leads: ChatLead[]; page: number; pageCount: number }> {
+  ): Promise<{ stats: LeadStats; leads: ChatLead[]; page: number; pageCount: number; total: number }> {
     // Tarih filtresi createdAt üzerinden (talebin geldiği tarih); sıralama
     // updatedAt DESC kalır. Stats her zaman global — logs level deseniyle aynı.
     const where: FindOptionsWhere<ChatLead> = {}
@@ -79,6 +79,7 @@ export class ChatLeadService {
       leads,
       page,
       pageCount: Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE)),
+      total: filteredTotal,
     }
   }
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { ShieldCheck, ShieldOff, CheckCircle, User, Lock, Eye, EyeOff, ChevronRight, ArrowLeft } from 'lucide-react'
+import { CheckCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
+import AdminPageHeader from '@/components/panel/AdminPageHeader'
 import {
   get2faSetup, confirm2faSetup, get2faStatus, remove2fa, changeCredentials, logout,
 } from '@/lib/panelApi'
@@ -11,14 +12,14 @@ import type { TwoFaSetup, TwoFaStatus } from '@/types/api'
 
 function SuccessMsg({ msg }: { msg: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl px-4 py-3 text-sm" style={{ background: 'rgba(127,191,58,0.1)', color: 'var(--color-primary)' }}>
-      <CheckCircle size={15} /> {msg}
+    <div className="p-security-success" role="status">
+      <CheckCircle size={15} aria-hidden="true" /> {msg}
     </div>
   )
 }
 
 function ErrorMsg({ msg }: { msg: string }) {
-  return <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(231,76,60,0.08)', color: '#e74c3c' }}>{msg}</p>
+  return <p className="p-login-error" role="alert">{msg}</p>
 }
 
 // 429 (3/dk limit) için özel mesaj — renel'de bu ayrım yok, backend'in
@@ -29,11 +30,15 @@ function describeError(err: unknown, fallback: string): string {
 }
 
 function PasswordInput({
+  id,
+  autoFocus,
   value,
   onChange,
   placeholder,
   autoComplete,
 }: {
+  id: string
+  autoFocus?: boolean
   value: string
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   placeholder: string
@@ -43,17 +48,19 @@ function PasswordInput({
   return (
     <div className="relative">
       <input
+        id={id}
+        autoFocus={autoFocus}
         type={show ? 'text' : 'password'}
         value={value}
         onChange={onChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
         required
-        className="w-full rounded-lg px-3 py-2.5 pr-10 text-sm outline-none"
-        style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)' }}
+        className="p-login-input p-login-password"
       />
-      <button type="button" onClick={() => setShow((v) => !v)} className="absolute top-1/2 right-3 -translate-y-1/2" style={{ color: 'var(--text-faint)' }} tabIndex={-1}>
-        {show ? <EyeOff size={15} /> : <Eye size={15} />}
+      <button type="button" onClick={() => setShow((value) => !value)} className="p-login-password-toggle"
+        aria-label={show ? 'Şifreyi gizle' : 'Şifreyi göster'} aria-controls={id}>
+        {show ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
       </button>
     </div>
   )
@@ -65,6 +72,7 @@ type CredType = 'username' | 'password' | null
 function HesapBilgileri({ twoFaEnabled, onDone }: { twoFaEnabled: boolean; onDone: () => void }) {
   const [step, setStep] = useState<CredStep>('select')
   const [type, setType] = useState<CredType>(null)
+  const [returnFocus, setReturnFocus] = useState<CredType>(null)
   const [newUsername, setNewUsername] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -74,6 +82,7 @@ function HesapBilgileri({ twoFaEnabled, onDone }: { twoFaEnabled: boolean; onDon
   const [loading, setLoading] = useState(false)
 
   function reset() {
+    setReturnFocus(type)
     setStep('select')
     setType(null)
     setNewUsername('')
@@ -128,134 +137,86 @@ function HesapBilgileri({ twoFaEnabled, onDone }: { twoFaEnabled: boolean; onDon
 
   if (step === 'select') {
     return (
-      <div className="space-y-3">
-        <button
-          onClick={() => handleSelect('username')}
-          className="flex w-full items-center justify-between rounded-xl px-5 py-4"
-          style={{ background: 'var(--bg-alt)' }}
-        >
-          <div className="flex items-center gap-3">
-            <User size={18} style={{ color: 'var(--color-primary)' }} />
-            <div className="text-left">
-              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Kullanıcı Adı</p>
-              <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Giriş için kullandığınız ad</p>
-            </div>
+      <>
+        <div className="p-security-setting">
+          <div>
+            <h3>Kullanıcı adı</h3>
+            <p className="p-muted-copy">Panele giriş yapmak için kullandığınız ad.</p>
           </div>
-          <ChevronRight size={16} style={{ color: 'var(--text-faint)' }} />
-        </button>
-
-        <button
-          onClick={() => handleSelect('password')}
-          className="flex w-full items-center justify-between rounded-xl px-5 py-4"
-          style={{ background: 'var(--bg-alt)' }}
-        >
-          <div className="flex items-center gap-3">
-            <Lock size={18} style={{ color: 'var(--color-primary)' }} />
-            <div className="text-left">
-              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Şifre</p>
-              <p className="text-xs" style={{ color: 'var(--text-faint)' }}>Hesap giriş şifreniz</p>
-            </div>
+          <button type="button" autoFocus={returnFocus === 'username'}
+            onClick={() => handleSelect('username')} className="p-button">Kullanıcı adını değiştir</button>
+        </div>
+        <div className="p-security-setting">
+          <div>
+            <h3>Şifre</h3>
+            <p className="p-muted-copy">Hesap giriş şifrenizi güncelleyin.</p>
           </div>
-          <ChevronRight size={16} style={{ color: 'var(--text-faint)' }} />
-        </button>
-      </div>
+          <button type="button" autoFocus={returnFocus === 'password'}
+            onClick={() => handleSelect('password')} className="p-button">Şifreyi değiştir</button>
+        </div>
+      </>
     )
   }
 
   if (step === 'form') {
     return (
-      <form onSubmit={handleFormSubmit} className="space-y-4">
-        <button type="button" onClick={reset} className="mb-1 flex items-center gap-1 text-sm" style={{ color: 'var(--text-faint)' }}>
-          <ArrowLeft size={14} /> Geri
+      <form onSubmit={handleFormSubmit} className="p-security-credential-form">
+        <button type="button" onClick={reset} className="p-button">
+          <ArrowLeft size={14} aria-hidden="true" /> Geri
         </button>
-
-        <p className="text-sm font-semibold" style={{ color: 'var(--text-secondary)' }}>
-          {type === 'username' ? 'Kullanıcı Adını Değiştir' : 'Şifreyi Değiştir'}
-        </p>
-
-        {type === 'username' && (
+        <h3>{type === 'username' ? 'Kullanıcı adını değiştir' : 'Şifreyi değiştir'}</h3>
+        {type === 'username' ? (
           <div>
-            <label className="mb-1 block text-xs" style={{ color: 'var(--text-muted)' }}>Yeni Kullanıcı Adı</label>
-            <input
-              type="text"
-              value={newUsername}
-              onChange={(e) => setNewUsername(e.target.value)}
-              placeholder="yeni_kullanici"
-              minLength={3}
-              maxLength={50}
-              pattern="[a-zA-Z0-9_-]+"
-              autoComplete="off"
-              required
-              className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-              style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)' }}
-            />
+            <label className="p-login-label" htmlFor="new-username">Yeni kullanıcı adı</label>
+            <input id="new-username" type="text" value={newUsername} onChange={(event) => setNewUsername(event.target.value)}
+              placeholder="yeni_kullanici" minLength={3} maxLength={50} pattern={'[a-zA-Z0-9_\\-]+'}
+              autoComplete="off" required autoFocus className="p-login-input" />
           </div>
-        )}
-
-        {type === 'password' && (
+        ) : (
           <>
             <div>
-              <label className="mb-1 block text-xs" style={{ color: 'var(--text-muted)' }}>Yeni Şifre</label>
-              <PasswordInput value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="En az 8 karakter" autoComplete="new-password" />
+              <label className="p-login-label" htmlFor="new-password">Yeni şifre</label>
+              <PasswordInput id="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
+                placeholder="En az 8 karakter" autoComplete="new-password" autoFocus />
             </div>
             <div>
-              <label className="mb-1 block text-xs" style={{ color: 'var(--text-muted)' }}>Yeni Şifre (Tekrar)</label>
-              <PasswordInput value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Şifreyi tekrar girin" autoComplete="new-password" />
+              <label className="p-login-label" htmlFor="confirm-password">Yeni şifre (tekrar)</label>
+              <PasswordInput id="confirm-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Şifreyi tekrar girin" autoComplete="new-password" />
             </div>
           </>
         )}
-
         <div>
-          <label className="mb-1 block text-xs" style={{ color: 'var(--text-muted)' }}>Mevcut Şifre</label>
-          <PasswordInput value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Mevcut şifreniz" autoComplete="current-password" />
+          <label className="p-login-label" htmlFor="current-password">Mevcut şifre</label>
+          <PasswordInput id="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)}
+            placeholder="Mevcut şifreniz" autoComplete="current-password" />
         </div>
-
         {error && <ErrorMsg msg={error} />}
-
-        <button type="submit" className="w-full rounded-lg py-2.5 text-sm font-bold text-white" style={{ background: 'var(--color-primary)' }}>
-          {twoFaEnabled ? 'Devam Et' : 'Değiştir'}
+        <button type="submit" className="p-button p-button-primary" disabled={loading}>
+          {twoFaEnabled ? 'Devam et' : 'Değiştir'}
         </button>
       </form>
     )
   }
 
   return (
-    <form onSubmit={handleOtpSubmit} className="space-y-5">
-      <button type="button" onClick={() => { setStep('form'); setOtpCode(''); setError('') }} className="flex items-center gap-1 text-sm" style={{ color: 'var(--text-faint)' }}>
-        <ArrowLeft size={14} /> Geri
+    <form onSubmit={handleOtpSubmit} className="p-security-credential-form">
+      <button type="button" onClick={() => { setStep('form'); setOtpCode(''); setError('') }} className="p-button">
+        <ArrowLeft size={14} aria-hidden="true" /> Geri
       </button>
-
-      <div className="py-2 text-center">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full" style={{ background: 'rgba(127,191,58,0.1)' }}>
-          <ShieldCheck size={26} style={{ color: 'var(--color-primary)' }} />
-        </div>
-        <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>İki Faktörlü Doğrulama</p>
-        <p className="mt-1 text-xs" style={{ color: 'var(--text-faint)' }}>Değişikliği onaylamak için authenticator kodunu girin</p>
+      <div>
+        <h3>İki faktörlü doğrulama</h3>
+        <p className="p-muted-copy">Değişikliği onaylamak için authenticator kodunu girin.</p>
       </div>
-
-      <input
-        type="text"
-        inputMode="numeric"
-        pattern="\d{6}"
-        maxLength={6}
-        value={otpCode}
-        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-        placeholder="000000"
-        required
-        autoFocus
-        className="w-full rounded-lg py-3 text-center font-mono text-2xl outline-none"
-        style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)', letterSpacing: '0.5em' }}
-      />
-
+      <div>
+        <label className="p-login-label" htmlFor="credential-code">Doğrulama kodu</label>
+        <input id="credential-code" type="text" inputMode="numeric" pattern="\d{6}" maxLength={6} value={otpCode}
+          onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, ''))}
+          placeholder="000000" required autoFocus className="p-login-input p-otp-input" />
+      </div>
       {error && <ErrorMsg msg={error} />}
-
-      <button
-        type="submit"
-        disabled={loading || otpCode.length !== 6}
-        className="w-full rounded-lg py-2.5 text-sm font-bold text-white transition-opacity disabled:opacity-60"
-        style={{ background: 'var(--color-primary)' }}
-      >
-        {loading ? 'Doğrulanıyor...' : 'Onayla ve Değiştir'}
+      <button type="submit" disabled={loading || otpCode.length !== 6} className="p-button p-button-primary">
+        {loading ? 'Doğrulanıyor…' : 'Onayla ve değiştir'}
       </button>
     </form>
   )
@@ -271,12 +232,20 @@ export default function GuvenlikPage() {
   const [tfaLoading, setTfaLoading] = useState(false)
   const [credSuccess, setCredSuccess] = useState('')
   const [removeMode, setRemoveMode] = useState(false)
+  const [returnToTwoFactorAction, setReturnToTwoFactorAction] = useState(false)
   const [removeCode, setRemoveCode] = useState('')
   const [removePassword, setRemovePassword] = useState('')
 
+  const [statusFailed, setStatusFailed] = useState(false)
+  const [statusRetry, setStatusRetry] = useState(0)
+
   useEffect(() => {
-    get2faStatus().then(setTwoFaStatus)
-  }, [])
+    let ignore = false
+    get2faStatus()
+      .then((status) => { if (!ignore) setTwoFaStatus(status) })
+      .catch(() => { if (!ignore) setStatusFailed(true) })
+    return () => { ignore = true }
+  }, [statusRetry])
 
   function handleCredentialDone() {
     setCredSuccess('Bilgiler değiştirildi. Tekrar giriş yapın...')
@@ -287,6 +256,7 @@ export default function GuvenlikPage() {
 
   async function startSetup() {
     setTfaError('')
+    setReturnToTwoFactorAction(true)
     setTfaLoading(true)
     try {
       setSetup(await get2faSetup())
@@ -336,184 +306,118 @@ export default function GuvenlikPage() {
     }
   }
 
-  if (!twoFaStatus) {
-    return <div className="py-20 text-center" style={{ color: 'var(--text-muted)' }}>Yükleniyor...</div>
-  }
-
   return (
-    <div className="mx-auto max-w-lg space-y-5">
-      <div>
-        <h1 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Güvenlik</h1>
-        <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>Hesap ve giriş ayarlarınızı yönetin</p>
-      </div>
+    <div className="p-admin-list p-security">
+      <AdminPageHeader title="Güvenlik" description="Hesap ve giriş ayarlarınızı yönetin." />
 
       {credSuccess && <SuccessMsg msg={credSuccess} />}
-
-      <div className="overflow-hidden rounded-2xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
-        <div className="px-6 py-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-          <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Hesap Bilgilerini Değiştir</p>
-          <p className="mt-0.5 text-xs" style={{ color: 'var(--text-faint)' }}>
-            {twoFaStatus.enabled ? 'Değişiklikler 2FA kodu ile onaylanır' : 'Mevcut şifre doğrulaması gereklidir'}
-          </p>
+      {!twoFaStatus && !statusFailed && <p className="p-list-empty" role="status">Yükleniyor…</p>}
+      {statusFailed && (
+        <div className="p-admin-retry">
+          <ErrorMsg msg="Güvenlik ayarları yüklenemedi." />
+          <button type="button" className="p-button" onClick={() => {
+            setStatusFailed(false)
+            setStatusRetry((tick) => tick + 1)
+          }}>Tekrar dene</button>
         </div>
-        <div className="px-6 py-5">
-          <HesapBilgileri twoFaEnabled={twoFaStatus.enabled} onDone={handleCredentialDone} />
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
-        <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-          <div>
-            <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>İki Faktörlü Doğrulama</p>
-            <p className="mt-0.5 text-xs" style={{ color: 'var(--text-faint)' }}>Authenticator uygulamasıyla hesabınızı koruyun</p>
-          </div>
-          {twoFaStatus.enabled ? (
-            <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ color: 'var(--color-primary)', background: 'rgba(127,191,58,0.1)' }}>Aktif</span>
-          ) : (
-            <span className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ color: 'var(--text-muted)', background: 'var(--bg-alt)' }}>Devre Dışı</span>
-          )}
-        </div>
-
-        <div className="space-y-4 px-6 py-5">
-          {tfaSuccess && <SuccessMsg msg={tfaSuccess} />}
-
-          <div className="flex items-center gap-3">
-            {twoFaStatus.enabled ? (
-              <ShieldCheck size={20} style={{ color: 'var(--color-primary)' }} />
-            ) : (
-              <ShieldOff size={20} style={{ color: 'var(--text-faint)' }} />
-            )}
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              {twoFaStatus.enabled ? 'Giriş yaparken 6 haneli kod gerekiyor' : 'Hesabınız ek koruma olmadan açık'}
-            </p>
-          </div>
-
-          {!setup && !removeMode && (
-            twoFaStatus.enabled ? (
-              <button onClick={() => { setRemoveMode(true); setTfaError('') }} disabled={tfaLoading} className="text-sm font-medium disabled:opacity-40" style={{ color: '#e74c3c' }}>
-                Devre Dışı Bırak
-              </button>
-            ) : (
-              <button
-                onClick={startSetup}
-                disabled={tfaLoading}
-                className="w-full rounded-lg py-2.5 text-sm font-bold text-white transition-opacity disabled:opacity-60"
-                style={{ background: 'var(--color-primary)' }}
-              >
-                {tfaLoading ? 'Yükleniyor...' : "2FA'yı Etkinleştir"}
-              </button>
-            )
-          )}
-
-          {removeMode && (
-            <form onSubmit={handleRemove2FA} className="space-y-3 pt-4" style={{ borderTop: '1px solid var(--border-subtle)' }}>
-              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                Devre dışı bırakmak için şifrenizi ve authenticator kodunuzu girin
+      )}
+      {twoFaStatus && (
+        <>
+          <section className="p-card">
+            <div className="p-security-heading">
+              <h2>Hesap bilgileri</h2>
+              <p className="p-muted-copy">
+                {twoFaStatus.enabled ? 'Değişiklikler 2FA kodu ile onaylanır.' : 'Değişiklikler için mevcut şifrenizi doğrulamanız gerekir.'}
               </p>
-              <input
-                type="password"
-                autoComplete="current-password"
-                required
-                autoFocus
-                value={removePassword}
-                onChange={(e) => setRemovePassword(e.target.value)}
-                placeholder="Mevcut şifreniz"
-                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-                style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)' }}
-              />
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                value={removeCode}
-                onChange={(e) => setRemoveCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                required
-                className="w-full rounded-lg px-3 py-2.5 text-center font-mono text-xl outline-none"
-                style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)', letterSpacing: '0.5em' }}
-              />
-              {tfaError && <ErrorMsg msg={tfaError} />}
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => { setRemoveMode(false); setRemoveCode(''); setRemovePassword(''); setTfaError('') }}
-                  className="flex-1 rounded-lg py-2.5 text-sm"
-                  style={{ border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
-                >
-                  İptal
-                </button>
-                <button
-                  type="submit"
-                  disabled={tfaLoading || removeCode.length !== 6 || !removePassword}
-                  className="flex-1 rounded-lg py-2.5 text-sm font-bold text-white transition-opacity disabled:opacity-60"
-                  style={{ background: '#e74c3c' }}
-                >
-                  {tfaLoading ? 'Kaldırılıyor...' : 'Devre Dışı Bırak'}
-                </button>
-              </div>
-            </form>
-          )}
+            </div>
+            <HesapBilgileri twoFaEnabled={twoFaStatus.enabled} onDone={handleCredentialDone} />
+          </section>
 
-          {setup && (
-            <div className="space-y-4 pt-4" style={{ borderTop: '1px solid var(--border-subtle)' }}>
-              <div>
-                <p className="mb-1 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>1. QR kodu tarayın</p>
-                <p className="mb-3 text-xs" style={{ color: 'var(--text-faint)' }}>Google Authenticator veya Authy kullanın</p>
-                <div className="flex justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- data: URI (base64 QR code), next/image can't optimize it */}
-                  <img src={setup.qrCodeUrl} alt="QR Code" className="h-44 w-44 rounded-xl" style={{ border: '1px solid var(--border-subtle)' }} />
-                </div>
-              </div>
-              <div>
-                <p className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>Manuel giriş kodu</p>
-                <p className="rounded-lg px-3 py-2 text-center font-mono text-sm tracking-widest select-all" style={{ background: 'var(--bg-alt)', color: 'var(--text-secondary)' }}>
-                  {setup.secret}
-                </p>
-              </div>
-              <form onSubmit={handleConfirm2FA} className="space-y-3">
+          <section className="p-card p-two-factor">
+            <div className="p-section-heading">
+              <h2>İki faktörlü doğrulama</h2>
+              <span className="p-admin-badge" data-tone={twoFaStatus.enabled ? 'active' : 'warning'}>
+                {twoFaStatus.enabled ? 'Etkin' : 'Devre dışı'}
+              </span>
+            </div>
+            <p className="p-two-factor-description">Authenticator uygulamasıyla hesabınıza ek bir güvenlik katmanı ekleyin.</p>
+            {tfaSuccess && <SuccessMsg msg={tfaSuccess} />}
+
+            <div className="p-security-notice" data-enabled={twoFaStatus.enabled}>
+              <p>{twoFaStatus.enabled ? 'Giriş yaparken 6 haneli kod gerekiyor' : 'Hesabınız ek koruma olmadan açık'}</p>
+              {!twoFaStatus.enabled && <small>Giriş sırasında şifrenize ek olarak bir doğrulama kodu kullanın.</small>}
+            </div>
+
+            {!setup && !removeMode && (
+              twoFaStatus.enabled ? (
+                <button type="button" autoFocus={returnToTwoFactorAction} disabled={tfaLoading}
+                  onClick={() => { setRemoveMode(true); setTfaError(''); setReturnToTwoFactorAction(true) }}
+                  className="p-button p-button-danger">Devre dışı bırak</button>
+              ) : (
+                <button type="button" autoFocus={returnToTwoFactorAction} onClick={startSetup} disabled={tfaLoading} className="p-button p-button-primary">
+                  {tfaLoading ? 'Yükleniyor…' : 'İki faktörlü doğrulamayı etkinleştir'}
+                </button>
+              )
+            )}
+
+            {removeMode && (
+              <form onSubmit={handleRemove2FA} className="p-security-2fa-form">
+                <h3>Devre dışı bırakmak için şifrenizi ve authenticator kodunuzu girin</h3>
                 <div>
-                  <p className="mb-1 text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>2. Kodu doğrulayın</p>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="\d{6}"
-                    maxLength={6}
-                    value={tfaCode}
-                    onChange={(e) => setTfaCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="000000"
-                    required
-                    autoFocus
-                    className="w-full rounded-lg py-2.5 text-center font-mono text-xl outline-none"
-                    style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)', letterSpacing: '0.5em' }}
-                  />
+                  <label className="p-login-label" htmlFor="remove-password">Mevcut şifre</label>
+                  <input id="remove-password" type="password" autoComplete="current-password" required autoFocus value={removePassword}
+                    onChange={(event) => setRemovePassword(event.target.value)} placeholder="Mevcut şifreniz" className="p-login-input" />
+                </div>
+                <div>
+                  <label className="p-login-label" htmlFor="remove-code">Doğrulama kodu</label>
+                  <input id="remove-code" type="text" inputMode="numeric" pattern="\d{6}" maxLength={6} value={removeCode}
+                    onChange={(event) => setRemoveCode(event.target.value.replace(/\D/g, ''))}
+                    placeholder="000000" required className="p-login-input p-otp-input" />
                 </div>
                 {tfaError && <ErrorMsg msg={tfaError} />}
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => { setSetup(null); setTfaError(''); setTfaCode('') }}
-                    className="flex-1 rounded-lg py-2.5 text-sm"
-                    style={{ border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}
-                  >
-                    İptal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={tfaLoading || tfaCode.length !== 6}
-                    className="flex-1 rounded-lg py-2.5 text-sm font-bold text-white transition-opacity disabled:opacity-60"
-                    style={{ background: 'var(--color-primary)' }}
-                  >
-                    {tfaLoading ? 'Doğrulanıyor...' : 'Onayla'}
+                <div className="p-security-form-actions">
+                  <button type="button" className="p-button"
+                    onClick={() => { setRemoveMode(false); setRemoveCode(''); setRemovePassword(''); setTfaError('') }}>İptal</button>
+                  <button type="submit" disabled={tfaLoading || removeCode.length !== 6 || !removePassword} className="p-button p-button-danger">
+                    {tfaLoading ? 'Kaldırılıyor…' : 'Devre dışı bırak'}
                   </button>
                 </div>
               </form>
-            </div>
-          )}
+            )}
 
-          {tfaError && !setup && !removeMode && <ErrorMsg msg={tfaError} />}
-        </div>
-      </div>
+            {setup && (
+              <form onSubmit={handleConfirm2FA} className="p-security-2fa-form">
+                <div>
+                  <h3>QR kodu tarayın</h3>
+                  <p className="p-muted-copy">Google Authenticator veya Authy kullanın.</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Backend returns a QR data URI. */}
+                  <img src={setup.qrCodeUrl} alt="Authenticator için QR kodu" width={176} height={176} className="p-security-qr" />
+                </div>
+                <div>
+                  <p className="p-login-label">Manuel giriş kodu</p>
+                  <p className="p-security-secret">{setup.secret}</p>
+                </div>
+                <div>
+                  <label className="p-login-label" htmlFor="setup-code">Kodu doğrulayın</label>
+                  <input id="setup-code" type="text" inputMode="numeric" pattern="\d{6}" maxLength={6} value={tfaCode}
+                    onChange={(event) => setTfaCode(event.target.value.replace(/\D/g, ''))}
+                    placeholder="000000" required autoFocus className="p-login-input p-otp-input" />
+                </div>
+                {tfaError && <ErrorMsg msg={tfaError} />}
+                <div className="p-security-form-actions">
+                  <button type="button" className="p-button"
+                    onClick={() => { setSetup(null); setTfaError(''); setTfaCode('') }}>İptal</button>
+                  <button type="submit" disabled={tfaLoading || tfaCode.length !== 6} className="p-button p-button-primary">
+                    {tfaLoading ? 'Doğrulanıyor…' : 'Onayla'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {tfaError && !setup && !removeMode && <ErrorMsg msg={tfaError} />}
+          </section>
+        </>
+      )}
     </div>
   )
 }

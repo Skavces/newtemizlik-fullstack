@@ -44,3 +44,10 @@ export function formatDateTime(value: string): string {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   })
 }
+
+export function formatDateTimeDot(value: string): string {
+  const date = new Date(value)
+  const day = date.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })
+  const time = date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+  return `${day} · ${time}`
+}

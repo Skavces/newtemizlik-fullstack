@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-export default function RowMenu({ onDelete, disabled }: { onDelete: () => void; disabled: boolean }) {
+export default function RowMenu({ onDelete, disabled, label = 'Sil', danger = true }: {
+  onDelete: () => void
+  disabled: boolean
+  label?: string
+  danger?: boolean
+}) {
   const menuId = useId()
   const triggerId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -75,6 +80,7 @@ export default function RowMenu({ onDelete, disabled }: { onDelete: () => void; 
         role="menu"
         aria-labelledby={triggerId}
         className="p-row-menu"
+        data-neutral={!danger || undefined}
         onToggle={(event) => setOpen(event.newState === 'open')}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -93,7 +99,7 @@ export default function RowMenu({ onDelete, disabled }: { onDelete: () => void; 
           disabled={disabled}
           onClick={() => { closeMenu(); onDelete() }}
         >
-          Sil
+          {label}
         </button>
       </div>
     </>

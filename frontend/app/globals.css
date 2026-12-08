@@ -207,29 +207,6 @@
     box-shadow: var(--shadow-md);
   }
 
-  /* AdminStatCard hover */
-  .panel-stat-card {
-    transition: box-shadow 0.2s ease;
-  }
-  .panel-stat-card:hover {
-    box-shadow: var(--shadow-md);
-  }
-
-  /* AdminTabs — aktif sekme (sidebar ile aynı gradient dili), pasif sekme hover */
-  .panel-tab--active {
-    box-shadow: var(--shadow-sm);
-  }
-  .panel-tab:not(.panel-tab--active):hover {
-    border-color: var(--color-primary) !important;
-    color: var(--color-primary) !important;
-  }
-
-  /* AdminPager ok butonları hover */
-  .panel-pager-btn:not(:disabled):hover {
-    border-color: var(--color-primary) !important;
-    color: var(--color-primary) !important;
-  }
-
   .section-card {
     background: var(--bg-card);
     border-radius: 10px;

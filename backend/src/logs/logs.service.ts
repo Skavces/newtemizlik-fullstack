@@ -71,7 +71,7 @@ export class LogsService {
     level?: LogLevel,
     page = 1,
     range: DateRange = {},
-  ): Promise<{ stats: LogStats; logs: AppLog[]; page: number; pageCount: number }> {
+  ): Promise<{ stats: LogStats; logs: AppLog[]; page: number; pageCount: number; total: number }> {
     const cutoff = new Date(Date.now() - DAY_MS)
     const where: FindOptionsWhere<AppLog> = {}
     if (level) where.level = level
@@ -96,6 +96,7 @@ export class LogsService {
       logs,
       page,
       pageCount: Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE)),
+      total: filteredTotal,
     }
   }
 

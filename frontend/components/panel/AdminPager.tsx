@@ -1,38 +1,34 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { PAGE_SIZE } from '@/lib/adminPaging'
 
 interface AdminPagerProps {
   page: number
   pageCount: number
+  total: number
+  noun: 'talebin' | 'görüşmenin' | 'değerlendirmenin' | 'kaydın'
   onChange: (page: number) => void
   disabled?: boolean
 }
 
-export default function AdminPager({ page, pageCount, onChange, disabled = false }: AdminPagerProps) {
-  if (pageCount <= 1) return null
+export default function AdminPager({ page, pageCount, total, noun, onChange, disabled }: AdminPagerProps) {
+  if (!total || page > pageCount) return null
+
+  const multiple = pageCount > 1
+  const first = (page - 1) * PAGE_SIZE + 1
+  const last = Math.min(page * PAGE_SIZE, total)
 
   return (
-    <div className="flex items-center justify-center gap-3">
-      <button
-        onClick={() => onChange(page - 1)}
-        disabled={disabled || page <= 1}
-        className="panel-pager-btn flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-30"
-        style={{ border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}
-        aria-label="Önceki sayfa"
-      >
-        <ChevronLeft size={15} />
-      </button>
-      <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-        {page} / {pageCount}
-      </span>
-      <button
-        onClick={() => onChange(page + 1)}
-        disabled={disabled || page >= pageCount}
-        className="panel-pager-btn flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-30"
-        style={{ border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}
-        aria-label="Sonraki sayfa"
-      >
-        <ChevronRight size={15} />
-      </button>
+    <div className="p-admin-pager">
+      <p role="status">
+        {multiple ? `${total} kayıttan ${first}–${last} gösteriliyor` : `${total} ${noun} tamamı gösteriliyor`}
+      </p>
+      {multiple && (
+        <div className="p-admin-pager-buttons">
+          <button type="button" className="p-button" aria-label="Önceki sayfa"
+            disabled={disabled || page <= 1} onClick={() => onChange(page - 1)}>Önceki</button>
+          <button type="button" className="p-button" aria-label="Sonraki sayfa"
+            disabled={disabled || page >= pageCount} onClick={() => onChange(page + 1)}>Sonraki</button>
+        </div>
+      )}
     </div>
   )
 }

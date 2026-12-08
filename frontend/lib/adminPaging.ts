@@ -1,5 +1,7 @@
 import type { PagedMeta } from '@/types/api'
 
+export const PAGE_SIZE = 50
+
 // Sayfalı bir yanıtı uygularken: dönen sayfa boşsa VE istenen sayfa aralık
 // dışındaysa (ör. son kayıt silindikten sonra 3. sayfada kalınmışsa) page'i
 // son geçerli sayfaya (pageCount) çeker — -1 değil, mutlak değere.

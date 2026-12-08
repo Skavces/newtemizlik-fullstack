@@ -47,3 +47,26 @@ describe('ChatRatingService.create', () => {
     await expect(service.create(3, [], SESSION)).rejects.toThrow('connection lost')
   })
 })
+
+describe('ChatRatingService.findAllWithStats', () => {
+  it('toplamı puan gruplarından hesaplar', async () => {
+    const query = {
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      groupBy: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue([
+        { rating: 4, count: '31' },
+        { rating: 5, count: '20' },
+      ]),
+    }
+    const repo = {
+      find: jest.fn().mockResolvedValue([{ rating: 5 }]),
+      createQueryBuilder: jest.fn().mockReturnValue(query),
+    } as unknown as Repository<ChatRating>
+
+    const result = await new ChatRatingService(repo).findAllWithStats(2)
+
+    expect(result.total).toBe(51)
+    expect(result.pageCount).toBe(2)
+  })
+})

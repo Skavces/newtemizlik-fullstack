@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayRangeToEpoch, dayRangeToIso, formatDate, formatDateTime } from './date'
+import { dayRangeToEpoch, dayRangeToIso, formatDate, formatDateTime, formatDateTimeDot } from './date'
 
 describe('dayRangeToIso', () => {
   it('yerel gün başlangıcını ve sonunu ISO olarak döner', () => {
@@ -54,5 +54,11 @@ describe('formatDateTime', () => {
 
   it('formatDate ile aynı değeri üretmez (saat içerir, ay kısaltılır)', () => {
     expect(formatDateTime(new Date(2026, 0, 5, 9, 0).toISOString())).toBe('05 Oca 2026 09:00')
+  })
+})
+
+describe('formatDateTimeDot', () => {
+  it('tarihi ve saati orta noktayla ayırır', () => {
+    expect(formatDateTimeDot(new Date(2026, 9, 16, 20, 21).toISOString())).toBe('16 Eki 2026 · 20:21')
   })
 })

@@ -62,7 +62,7 @@ export class QuoteService {
     status?: QuoteStatus,
     range: DateRange = {},
     category?: ServiceCategory,
-  ): Promise<{ stats: QuoteStats; requests: QuoteRequest[]; page: number; pageCount: number }> {
+  ): Promise<{ stats: QuoteStats; requests: QuoteRequest[]; page: number; pageCount: number; total: number }> {
     // Tarih filtresi createdAt üzerinden; sıralama en yeni talep önde.
     // Stats her zaman global — logs deseniyle aynı.
     const base: FindOptionsWhere<QuoteRequest> = {}
@@ -90,6 +90,7 @@ export class QuoteService {
       requests,
       page,
       pageCount: Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE)),
+      total: filteredTotal,
     }
   }
 }
