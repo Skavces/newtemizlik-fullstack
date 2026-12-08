@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { BlogService } from './blog.service'
 import { CreateBlogPostDto } from './dto/create-blog-post.dto'
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto'
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
+import { AdminListQueryDto } from '../common/dto/admin-list-query.dto'
 import { ReorderDto } from '../common/dto/reorder.dto'
 
 @Controller('blog')
@@ -23,8 +24,8 @@ export class BlogController {
 
   @UseGuards(JwtAuthGuard)
   @Get('admin/all')
-  findAllAdmin() {
-    return this.service.findAll()
+  findAllAdmin(@Query() query?: AdminListQueryDto) {
+    return this.service.findAll(query)
   }
 
   @UseGuards(JwtAuthGuard)

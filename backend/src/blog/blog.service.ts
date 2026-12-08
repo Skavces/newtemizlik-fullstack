@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { DeepPartial, FindManyOptions, Repository } from 'typeorm'
+import { DeepPartial, FindManyOptions, ILike, Repository } from 'typeorm'
 import { BlogPost } from './entities/blog-post.entity'
 import { BaseContentService } from '../common/base-content.service'
+import { AdminListQueryDto, adminListSearchPattern } from '../common/dto/admin-list-query.dto'
 import { PublicCacheService } from '../common/public-cache.service'
 import { sanitizeRichHtml, stripHtml } from '../common/html-sanitize'
 import { toSlug, uniqueSlug } from '../common/slugify'
@@ -16,6 +17,16 @@ export class BlogService extends BaseContentService<BlogPost> {
 
   constructor(@InjectRepository(BlogPost) repo: Repository<BlogPost>, cache: PublicCacheService) {
     super(repo, cache)
+  }
+
+  findAll({ search, status }: AdminListQueryDto = {}): Promise<BlogPost[]> {
+    if (!search && !status) return super.findAll()
+
+    const filters = status ? { published: status === 'published' } : {}
+    const match = search ? ILike(adminListSearchPattern(search)) : undefined
+    const where = match ? [{ ...filters, title: match }, { ...filters, slug: match }] : filters
+
+    return this.repo.find({ where, order: this.defaultOrder() })
   }
 
   // Admin panel slug alanını boş bırakırsa başlıktan otomatik üretir

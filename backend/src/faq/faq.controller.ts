@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common'
 import { FaqService } from './faq.service'
 import { CreateFaqDto } from './dto/create-faq.dto'
+import { FaqAdminListQueryDto } from './dto/faq-admin-list-query.dto'
 import { UpdateFaqDto } from './dto/update-faq.dto'
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'
 import { ReorderDto } from '../common/dto/reorder.dto'
@@ -19,8 +20,8 @@ export class FaqController {
 
   @UseGuards(JwtAuthGuard)
   @Get('admin/all')
-  findAllAdmin() {
-    return this.service.findAll()
+  findAllAdmin(@Query() query?: FaqAdminListQueryDto) {
+    return this.service.findAll(query)
   }
 
   @UseGuards(JwtAuthGuard)

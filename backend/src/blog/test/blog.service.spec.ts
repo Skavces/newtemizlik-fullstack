@@ -1,6 +1,8 @@
-import { Repository } from 'typeorm'
+import { ValidationPipe } from '@nestjs/common'
+import { ILike, Repository } from 'typeorm'
 import { BlogService } from '../blog.service'
 import { BlogPost } from '../entities/blog-post.entity'
+import { AdminListQueryDto } from '../../common/dto/admin-list-query.dto'
 import { sanitizeRichHtml, stripHtml } from '../../common/html-sanitize'
 import { PublicCacheService } from '../../common/public-cache.service'
 
@@ -8,12 +10,61 @@ function makeService() {
   const repo = {
     create: jest.fn((dto: Partial<BlogPost>) => ({ ...dto })),
     save: jest.fn((entity: BlogPost) => Promise.resolve(entity)),
+    find: jest.fn(),
     findOne: jest.fn(),
     metadata: { tableName: 'blog_posts' },
   } as unknown as Repository<BlogPost>
 
   return { service: new BlogService(repo, new PublicCacheService()), repo }
 }
+
+describe('BlogService — admin list', () => {
+  const order = { sortOrder: 'ASC', createdAt: 'DESC' }
+
+  it('returns the original ordered array without filters', async () => {
+    const { service, repo } = makeService()
+    const posts = [{ id: '1', published: false }, { id: '2', published: true }]
+    ;(repo.find as jest.Mock).mockResolvedValue(posts)
+
+    await expect(service.findAll()).resolves.toBe(posts)
+    expect(repo.find).toHaveBeenCalledWith({ order })
+  })
+
+  it.each([
+    ['Cleaning', '%Cleaning%'],
+    ['50%_\\', '%50\\%\\_\\\\%'],
+  ])('filters title or slug by %s and applies draft status to both', async (search, pattern) => {
+    const { service, repo } = makeService()
+
+    await service.findAll({ search, status: 'draft' })
+
+    expect(repo.find).toHaveBeenCalledWith({
+      where: [
+        { title: ILike(pattern), published: false },
+        { slug: ILike(pattern), published: false },
+      ],
+      order,
+    })
+  })
+
+  it('treats an empty admin status as undefined', async () => {
+    const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })
+
+    const query = await pipe.transform({ status: '' }, { type: 'query', metatype: AdminListQueryDto })
+
+    expect(query.status).toBeUndefined()
+  })
+
+  it.each([{ status: 'archived' }, { search: ['a', 'b'] }, { search: 'a'.repeat(101) }])(
+    'rejects invalid admin query %j',
+    async (query) => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })
+
+      await expect(pipe.transform(query, { type: 'query', metatype: AdminListQueryDto }))
+        .rejects.toMatchObject({ status: 400 })
+    },
+  )
+})
 
 describe('sanitizeRichHtml', () => {
   it('site içi göreli linki korur, protokolsüz dış linkin href\'ini düşürür', () => {

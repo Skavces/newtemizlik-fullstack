@@ -24,6 +24,7 @@ import type {
   DashMetricType,
   DashUnit,
   Faq,
+  FaqScope,
   LogAdminListResponse,
   LoginDto,
   LoginResponse,
@@ -139,7 +140,15 @@ export const remove2fa = (dto: Remove2faDto) => panelFetch<{ ok: true }>('/auth/
 
 // ── Blog ──────────────────────────────────────────────────────────────────
 
-export const getAllBlogPostsAdmin = () => panelFetch<BlogPost[]>('/blog/admin/all')
+export type AdminListStatus = 'published' | 'draft'
+
+interface AdminListParams {
+  search?: string
+  status?: AdminListStatus
+}
+
+export const getAllBlogPostsAdmin = ({ search, status }: AdminListParams = {}) =>
+  panelFetch<BlogPost[]>(`/blog/admin/all${toQuery({ search: search?.trim().slice(0, 100), status })}`)
 export const createBlogPost = (dto: CreateBlogPostDto) => panelFetch<BlogPost>('/blog', { method: 'POST', body: JSON.stringify(dto) })
 export const updateBlogPost = (id: string, dto: UpdateBlogPostDto) => panelFetch<BlogPost>(`/blog/${id}`, { method: 'PATCH', body: JSON.stringify(dto) })
 export const deleteBlogPost = (id: string) => panelFetch<void>(`/blog/${id}`, { method: 'DELETE' })
@@ -147,7 +156,8 @@ export const reorderBlogPosts = (orderedIds: string[]) => panelFetch<void>('/blo
 
 // ── FAQ ───────────────────────────────────────────────────────────────────
 
-export const getAllFaqsAdmin = () => panelFetch<Faq[]>('/faq/admin/all')
+export const getAllFaqsAdmin = ({ search, status, scope }: AdminListParams & { scope?: FaqScope } = {}) =>
+  panelFetch<Faq[]>(`/faq/admin/all${toQuery({ search: search?.trim().slice(0, 100), status, scope })}`)
 export const createFaq = (dto: CreateFaqDto) => panelFetch<Faq>('/faq', { method: 'POST', body: JSON.stringify(dto) })
 export const updateFaq = (id: string, dto: UpdateFaqDto) => panelFetch<Faq>(`/faq/${id}`, { method: 'PATCH', body: JSON.stringify(dto) })
 export const deleteFaq = (id: string) => panelFetch<void>(`/faq/${id}`, { method: 'DELETE' })
@@ -155,7 +165,8 @@ export const reorderFaqs = (orderedIds: string[]) => panelFetch<void>('/faq/reor
 
 // ── Referanslar ───────────────────────────────────────────────────────────
 
-export const getAllReferencesAdmin = () => panelFetch<Reference[]>('/references/admin/all')
+export const getAllReferencesAdmin = ({ search, status }: AdminListParams = {}) =>
+  panelFetch<Reference[]>(`/references/admin/all${toQuery({ search: search?.trim().slice(0, 100), status })}`)
 export const createReference = (dto: CreateReferenceDto) => panelFetch<Reference>('/references', { method: 'POST', body: JSON.stringify(dto) })
 export const updateReference = (id: string, dto: UpdateReferenceDto) => panelFetch<Reference>(`/references/${id}`, { method: 'PATCH', body: JSON.stringify(dto) })
 export const deleteReference = (id: string) => panelFetch<void>(`/references/${id}`, { method: 'DELETE' })
