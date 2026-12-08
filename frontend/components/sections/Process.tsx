@@ -1,4 +1,6 @@
-import { Fragment } from 'react'
+'use client'
+
+import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
 import Image from 'next/image'
 import { Search, ClipboardList, Play, CheckCircle2, type LucideIcon } from 'lucide-react'
 import SectionHeader from '@/components/ui/SectionHeader'
@@ -22,7 +24,7 @@ interface Step {
   alt: string
 }
 
-const steps: Step[] = [
+const gesSteps: Step[] = [
   {
     icon: Search,
     num: '01',
@@ -59,6 +61,52 @@ const steps: Step[] = [
     img: '/kontrol.jpg',
     alt: 'Güneş paneli temizlik kalite kontrol çalışması',
   },
+]
+
+const cleaningSteps: Step[] = [
+  {
+    icon: Search,
+    num: '01',
+    title: 'Keşif',
+    description: 'Mekânı yerinde görüp ihtiyacınızı netleştiriyoruz. Alanın büyüklüğü, yüzey türleri ve özel istekleriniz not edilir.',
+    color: 'var(--color-primary)',
+    img: '/surec-kesif.webp',
+    alt: 'Temizlik öncesi mekânın ve yüzeylerin yerinde incelenmesi',
+  },
+  {
+    icon: ClipboardList,
+    num: '02',
+    title: 'Planlama',
+    description: 'Keşfe göre kapsamı, ekibi, malzemeyi ve çalışma saatlerini belirliyoruz. Size özel teklif baştan net biçimde sunulur.',
+    color: 'var(--color-secondary)',
+    img: '/surec-planlama.webp',
+    alt: 'Temizlik için iş programının ve malzeme planının hazırlanması',
+  },
+  {
+    icon: Play,
+    num: '03',
+    title: 'Uygulama',
+    description: 'Ekibimiz kendi ekipman ve malzemesiyle, programınıza uygun saatlerde işi yürütüyor.',
+    color: 'var(--color-primary)',
+    img: '/surec-uygulama.webp',
+    alt: 'Temizlik ekibinin ekipmanıyla mekânda çalışması',
+  },
+  {
+    icon: CheckCircle2,
+    num: '04',
+    title: 'Kontrol',
+    description: 'İş bitiminde alanı birlikte gözden geçiriyoruz. Eksik kalan nokta varsa tamamlıyoruz.',
+    color: 'var(--color-secondary)',
+    img: '/surec-kontrol.webp',
+    alt: 'Temizlik sonrası alanın ve yüzeylerin son kontrolü',
+  },
+]
+
+type TabId = 'temizlik' | 'ges'
+
+const tabs: { id: TabId; label: string; lead: string; steps: Step[] }[] = [
+  { id: 'temizlik', label: 'Temizlik', lead: 'Keşiften teslime 4 adımda profesyonel temizlik.', steps: cleaningSteps },
+  { id: 'ges', label: 'GES', lead: 'Keşiften teslime 4 adımda profesyonel GES bakım ve temizlik.', steps: gesSteps },
 ]
 
 const CONNECTOR_COLOR = 'var(--color-primary)'
@@ -178,14 +226,114 @@ function StepCard({ step }: { step: Step }) {
   )
 }
 
+function ProcessSteps({ steps }: { steps: Step[] }) {
+  return (
+    <>
+      {/* ── Desktop: staggered horizontal flow ── */}
+      <div
+        className="hidden md:grid"
+        style={{
+          gridTemplateColumns: `1fr ${ARROW_W}px 1fr ${ARROW_W}px 1fr ${ARROW_W}px 1fr 50px`,
+          alignItems: 'flex-start',
+          height: `${ROW_H}px`,
+        }}
+      >
+        {steps.map((step, i) => {
+          const isLow = i % 2 === 1
+          const isLast = i === steps.length - 1
+          const thisCenter = isLow ? CENTER_LOW : CENTER_TOP
+          const nextIsLow = (i + 1) % 2 === 1
+          const nextCenter = nextIsLow ? CENTER_LOW : CENTER_TOP
+
+          return (
+            <Fragment key={step.num}>
+              <div style={{ marginTop: isLow ? `${STAGGER}px` : '0', minWidth: 0 }}>
+                <StepCard step={step} />
+              </div>
+              {!isLast
+                ? <StepArrow startY={thisCenter} endY={nextCenter} />
+                : <TrailingArrow y={thisCenter} />}
+            </Fragment>
+          )
+        })}
+      </div>
+
+      {/* ── Mobile: vertical list with left spine ── */}
+      <div className="md:hidden relative" style={{ paddingLeft: '52px' }}>
+        <div
+          style={{
+            position: 'absolute', left: '18px', top: '24px', bottom: '24px',
+            width: '2px',
+            background: 'linear-gradient(to bottom, var(--color-primary), var(--color-secondary), var(--color-primary), var(--color-secondary))',
+            opacity: 0.3,
+          }}
+        />
+        {steps.map((step, i) => (
+          <div key={step.num} style={{ position: 'relative', marginBottom: i < steps.length - 1 ? '24px' : '0' }}>
+            <div
+              style={{
+                position: 'absolute', left: '-42px', top: '20px',
+                width: '44px', height: '44px', borderRadius: '50%',
+                background: step.color, color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: '16px',
+                boxShadow: `0 4px 14px ${step.color}45`,
+                border: '2px solid var(--bg-alt)', zIndex: 2,
+              }}
+            >
+              {step.num}
+            </div>
+            <div>
+              <div style={{ position: 'relative' }}>
+                <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', aspectRatio: '16/9' }}>
+                  <Image
+                    src={step.img} alt={step.alt} fill sizes="100vw"
+                    style={{ objectFit: 'cover' }}
+                  />
+                </div>
+              </div>
+              <div style={{ paddingTop: '14px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: step.color, display: 'block', marginBottom: '5px' }}>
+                  Adım {step.num}
+                </span>
+                <h3 className="section-heading" style={{ fontSize: '20px', color: 'var(--text-primary)', margin: '0 0 8px' }}>
+                  {step.title}
+                </h3>
+                <div style={{ width: '32px', height: '3px', background: step.color, borderRadius: '2px', marginBottom: '10px' }} />
+                <p style={{ fontSize: '14px', lineHeight: 1.75, color: 'var(--text-secondary)', margin: 0 }}>{step.description}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export default function Process() {
+  const [active, setActive] = useState<TabId>('temizlik')
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({})
+
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next = -1
+    if (e.key === 'ArrowRight') next = (index + 1) % tabs.length
+    else if (e.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = tabs.length - 1
+    if (next < 0) return
+
+    e.preventDefault()
+    const { id } = tabs[next]
+    setActive(id)
+    tabRefs.current[id]?.focus({ preventScroll: true })
+  }
+
   return (
     <section
       id="surec"
       className="scroll-mt-16 md:scroll-mt-20 pt-8 pb-20 md:pt-10 md:pb-28"
       style={{ background: 'var(--bg-body)', position: 'relative', overflow: 'hidden' }}
     >
-
       {/* Decorative background — solar/wind line art */}
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
         <Image
@@ -197,94 +345,57 @@ export default function Process() {
       </div>
 
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12" style={{ position: 'relative', zIndex: 1 }}>
-
-        {/* Section header */}
-        <div className="text-center mb-16 md:mb-20">
-          <SectionHeader
-            eyebrow="Süreç"
-            title="Çalışma Sürecimiz"
-            lead="Keşiften teslime 4 adımda profesyonel hizmet."
-          />
-        </div>
-
-        {/* ── Desktop: staggered horizontal flow ── */}
-        <div
-          className="hidden md:grid"
-          style={{
-            gridTemplateColumns: `1fr ${ARROW_W}px 1fr ${ARROW_W}px 1fr ${ARROW_W}px 1fr 50px`,
-            alignItems: 'flex-start',
-            height: `${ROW_H}px`,
-          }}
-        >
-          {steps.map((step, i) => {
-            const isLow = i % 2 === 1
-            const isLast = i === steps.length - 1
-            const thisCenter = isLow ? CENTER_LOW : CENTER_TOP
-            const nextIsLow = (i + 1) % 2 === 1
-            const nextCenter = nextIsLow ? CENTER_LOW : CENTER_TOP
-
-            return (
-              <Fragment key={step.num}>
-                <div style={{ marginTop: isLow ? `${STAGGER}px` : '0', minWidth: 0 }}>
-                  <StepCard step={step} />
-                </div>
-                {!isLast
-                  ? <StepArrow startY={thisCenter} endY={nextCenter} />
-                  : <TrailingArrow y={thisCenter} />}
-              </Fragment>
-            )
-          })}
-        </div>
-
-        {/* ── Mobile: vertical list with left spine ── */}
-        <div className="md:hidden relative" style={{ paddingLeft: '52px' }}>
-          <div
-            style={{
-              position: 'absolute', left: '18px', top: '24px', bottom: '24px',
-              width: '2px',
-              background: 'linear-gradient(to bottom, var(--color-primary), var(--color-secondary), var(--color-primary), var(--color-secondary))',
-              opacity: 0.3,
-            }}
-          />
-          {steps.map((step, i) => (
-            <div key={step.num} style={{ position: 'relative', marginBottom: i < steps.length - 1 ? '24px' : '0' }}>
-              <div
-                style={{
-                  position: 'absolute', left: '-42px', top: '20px',
-                  width: '44px', height: '44px', borderRadius: '50%',
-                  background: step.color, color: '#fff',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: '16px',
-                  boxShadow: `0 4px 14px ${step.color}45`,
-                  border: '2px solid var(--bg-alt)', zIndex: 2,
-                }}
-              >
-                {step.num}
-              </div>
-              <div>
-                <div style={{ position: 'relative' }}>
-                  <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', aspectRatio: '16/9' }}>
-                    <Image
-                      src={step.img} alt={step.alt} fill sizes="100vw"
-                      style={{ objectFit: 'cover' }}
-                    />
-                  </div>
-                </div>
-                <div style={{ paddingTop: '14px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.18em', textTransform: 'uppercase', color: step.color, display: 'block', marginBottom: '5px' }}>
-                    Adım {step.num}
-                  </span>
-                  <h3 className="section-heading" style={{ fontSize: '20px', color: 'var(--text-primary)', margin: '0 0 8px' }}>
-                    {step.title}
-                  </h3>
-                  <div style={{ width: '32px', height: '3px', background: step.color, borderRadius: '2px', marginBottom: '10px' }} />
-                  <p style={{ fontSize: '14px', lineHeight: 1.75, color: 'var(--text-secondary)', margin: 0 }}>{step.description}</p>
-                </div>
-              </div>
+        {/* Grid hücreleri her iki sekmenin içeriğine göre boyutlanır. */}
+        <div className="grid grid-cols-1 text-center">
+          {tabs.map(({ id, lead }) => (
+            <div
+              key={id}
+              className={`col-start-1 row-start-1 ${active === id ? '' : 'invisible'}`}
+              aria-hidden={active !== id}
+            >
+              <SectionHeader eyebrow="Süreç" title="Çalışma Sürecimiz" lead={lead} />
             </div>
           ))}
         </div>
 
+        <div className="flex justify-center mt-6 mb-16 md:mb-20">
+          <div role="tablist" aria-label="Çalışma süreci kategorisi" className="whyus-tablist">
+            {tabs.map(({ id, label }, index) => (
+              <button
+                key={id}
+                ref={(el) => { tabRefs.current[id] = el }}
+                type="button"
+                role="tab"
+                id={`surec-tab-${id}`}
+                aria-selected={active === id}
+                aria-controls={`surec-panel-${id}`}
+                tabIndex={active === id ? 0 : -1}
+                className="whyus-tab"
+                data-tab={id}
+                onClick={() => setActive(id)}
+                onKeyDown={(e) => onKeyDown(e, index)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1">
+          {tabs.map(({ id, steps }) => (
+            <div
+              key={id}
+              role="tabpanel"
+              id={`surec-panel-${id}`}
+              aria-labelledby={`surec-tab-${id}`}
+              aria-hidden={active !== id}
+              tabIndex={active === id ? 0 : undefined}
+              className={`col-start-1 row-start-1 min-w-0 ${active === id ? '' : 'invisible'}`}
+            >
+              <ProcessSteps steps={steps} />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   )
