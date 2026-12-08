@@ -18,6 +18,25 @@ const breadcrumbSchema = buildBreadcrumbSchema([
   { name: 'Hizmetlerimiz', path: '/hizmetlerimiz' },
 ])
 
+const cleaningGroups = [
+  {
+    title: 'Ev ve Yaşam Alanları',
+    slugs: ['ev-temizligi', 'villa-temizligi', 'apartman-site-temizligi', 'koltuk-yikama'],
+  },
+  {
+    title: 'İş Yeri ve Ticari Alanlar',
+    slugs: ['ofis-is-yeri-temizligi', 'magaza-temizligi', 'banka-temizligi', 'avm-temizligi'],
+  },
+  {
+    title: 'Kurum ve Tesisler',
+    slugs: ['fabrika-temizligi', 'okul-temizligi', 'saglik-kurulusu-temizligi'],
+  },
+  {
+    title: 'Özel İşler',
+    slugs: ['insaat-sonrasi-temizlik', 'dis-cephe-cam-temizligi'],
+  },
+]
+
 // Temizlik önce: eski .com.tr'nin /hizmetler trafiği 301 ile buraya gelecek ve
 // temizlik arıyor. Yayında hizmeti olmayan bölüm hiç gösterilmez.
 const sections = [
@@ -36,6 +55,15 @@ const sections = [
 ]
   .map((section) => ({ ...section, services: getServicesByCategory(section.category) }))
   .filter((section) => section.services.length > 0)
+
+const cleaningServices = sections.find((section) => section.category === 'temizlik')?.services ?? []
+const cleaningServicesBySlug = new Map(cleaningServices.map((service) => [service.slug, service]))
+const groupedCleaningServices = cleaningGroups.map(({ title, slugs }) => ({
+  title,
+  services: slugs.map((slug) => cleaningServicesBySlug.get(slug)).filter((service) => service !== undefined),
+})).filter(({ services }) => services.length > 0)
+const groupedCleaningSlugs = new Set(cleaningGroups.flatMap(({ slugs }) => slugs))
+const ungroupedCleaningServices = cleaningServices.filter((service) => !groupedCleaningSlugs.has(service.slug))
 
 export default function HizmetlerimizPage() {
   return (
@@ -68,11 +96,36 @@ export default function HizmetlerimizPage() {
               />
             </div>
 
-            <div className={`grid gap-7 ${section.gridClass}`}>
-              {section.services.map((service) => (
-                <ServiceCard key={service.slug} service={service} />
-              ))}
-            </div>
+            {section.category === 'temizlik' ? (
+              <div className="flex flex-col gap-14">
+                {groupedCleaningServices.map(({ title, services }) => (
+                  <div key={title}>
+                    <div className="mb-6 flex items-center gap-4">
+                      <h3 className="section-heading min-w-0 wrap-break-word text-xl sm:text-2xl">{title}</h3>
+                      <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-[var(--border-subtle)]" />
+                    </div>
+                    <div className={`grid gap-7 ${section.gridClass}`}>
+                      {services.map((service) => (
+                        <ServiceCard key={service.slug} service={service} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {ungroupedCleaningServices.length > 0 && (
+                  <div className={`grid gap-7 ${section.gridClass}`}>
+                    {ungroupedCleaningServices.map((service) => (
+                      <ServiceCard key={service.slug} service={service} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className={`grid gap-7 ${section.gridClass}`}>
+                {section.services.map((service) => (
+                  <ServiceCard key={service.slug} service={service} />
+                ))}
+              </div>
+            )}
 
           </div>
         </section>
