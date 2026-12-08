@@ -2,9 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import { FileText, Images, Inbox, Plus, FolderOpen, Zap, HelpCircle, AlertCircle } from 'lucide-react'
-import { getAllBlogPostsAdmin, getAllFaqsAdmin, getAllReferencesAdmin, getQuoteAdminList, getLogAdminList } from '@/lib/panelApi'
+import AdminPageHeader from '@/components/panel/AdminPageHeader'
+import {
+  get2faStatus,
+  getAllBlogPostsAdmin,
+  getAllFaqsAdmin,
+  getAllReferencesAdmin,
+  getLogAdminList,
+  getQuoteAdminList,
+} from '@/lib/panelApi'
 
 interface DashboardData {
   blogCount: number
@@ -14,7 +20,44 @@ interface DashboardData {
   errors24h: number
 }
 
-const dividerBorder = { borderColor: 'var(--border-subtle)' }
+const metrics = [
+  { key: 'blogCount', label: 'Blog yazısı' },
+  { key: 'faqCount', label: 'S.S.S.' },
+  { key: 'referenceCount', label: 'Referans' },
+  { key: 'pendingQuotes', label: 'Bekleyen teklif' },
+  { key: 'errors24h', label: 'Son 24 saatte hata' },
+] as const
+
+const quickActions = [
+  { title: 'Yeni blog yazısı', description: 'Yeni içerik ekleyin ve yayınlayın.', label: 'Yazı oluştur', href: '/nt-panel/blog/yeni' },
+  { title: 'Yeni referans', description: 'Birlikte çalıştığınız firmayı ekleyin.', label: 'Referans ekle', href: '/nt-panel/referanslar/yeni' },
+  { title: 'Teklif talepleri', description: 'İletişim formundan gelenleri yönetin.', label: 'Taleplere git', href: '/nt-panel/teklif-talepleri' },
+]
+
+const contentLinks = [
+  { label: 'Blog yazıları', key: 'blogCount', unit: 'yazı', href: '/nt-panel/blog' },
+  { label: 'Sıkça sorulan sorular', key: 'faqCount', unit: 'soru', href: '/nt-panel/sss' },
+  { label: 'Referanslar', key: 'referenceCount', unit: 'firma', href: '/nt-panel/referanslar' },
+] as const
+
+function ActionArrow({ direction = 'right' }: { direction?: 'right' | 'up-right' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="p-action-arrow"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={direction === 'up-right' ? 'M3 9l6-6M4 3h5v5' : 'M1.5 6h9M7 2.5 10.5 6 7 9.5'} />
+    </svg>
+  )
+}
 
 function getGreeting(hour: number): string {
   if (hour >= 5 && hour < 12) return 'Günaydın'
@@ -24,6 +67,8 @@ function getGreeting(hour: number): string {
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
+  const [statsFailed, setStatsFailed] = useState(false)
+  const [twoFaEnabled, setTwoFaEnabled] = useState<boolean | null>(null)
   const [greeting, setGreeting] = useState('Hoş geldiniz')
   const [dateLabel, setDateLabel] = useState('')
 
@@ -35,6 +80,8 @@ export default function DashboardPage() {
   }, [])
 
   useEffect(() => {
+    let active = true
+
     Promise.all([
       getAllBlogPostsAdmin(),
       getAllFaqsAdmin(),
@@ -42,6 +89,7 @@ export default function DashboardPage() {
       getQuoteAdminList(),
       getLogAdminList(),
     ]).then(([posts, faqs, references, quotes, logs]) => {
+      if (!active) return
       setData({
         blogCount: posts.length,
         faqCount: faqs.length,
@@ -49,192 +97,110 @@ export default function DashboardPage() {
         pendingQuotes: quotes.stats.new,
         errors24h: logs.stats.errors24h,
       })
+    }).catch(() => {
+      if (active) setStatsFailed(true)
     })
-    // panelFetch 401'i zaten merkezi olarak /nt-panel/giris'e yönlendiriyor —
-    // burada ayrı bir catch/redirect gerekmiyor.
+
+    get2faStatus().then(({ enabled }) => {
+      if (active) setTwoFaEnabled(enabled)
+    }).catch(() => {
+      // The security card keeps its settings link when the status is unavailable.
+    })
+
+    return () => { active = false }
   }, [])
 
+  let quoteSummary = statsFailed ? 'Teklif özeti yüklenemedi.' : 'Teklif özeti yükleniyor…'
+  if (data) {
+    quoteSummary = data.pendingQuotes
+      ? `${data.pendingQuotes} bekleyen teklif talebiniz var.`
+      : 'Bekleyen teklif talebiniz bulunmuyor.'
+  }
+
   return (
-    <div className="relative">
-      <Image
-        src="/logo.svg"
-        alt=""
-        width={1080}
-        height={1015}
-        aria-hidden
-        className="pointer-events-none fixed right-0 -bottom-16 hidden w-[28rem] select-none opacity-5 sm:block lg:w-[36rem]"
+    <div className="p-dashboard">
+      <AdminPageHeader
+        title="Ana sayfa"
+        description="Sitenizdeki içeriklerin ve taleplerin özeti."
+        actions={
+          <a className="p-button" href="/" target="_blank" rel="noopener noreferrer">
+            <span>Siteyi gör</span>
+            <ActionArrow direction="up-right" />
+          </a>
+        }
       />
 
-      {/* Hero banner — tam genişlik, boşluksuz */}
-      <div className="relative h-40 w-full overflow-hidden sm:h-52">
-        <Image
-          src="/admin-banner.webp"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-          style={{ objectPosition: 'center 60%' }}
-        />
-        <div className="absolute inset-0 bg-black/45" />
-        <div className="relative z-10 flex h-full flex-col items-center justify-center px-4 text-center">
-          <p className="mb-2 text-sm tracking-widest text-white/70 uppercase drop-shadow-md sm:text-base">Yönetim Paneli</p>
-          <h1 className="text-4xl font-bold text-white drop-shadow-lg sm:text-6xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-            {greeting}
-          </h1>
-          <p className="mt-3 text-base text-white/60 drop-shadow-md sm:text-xl">
-            New Temizlik Hizmetleri{dateLabel ? ` · ${dateLabel}` : ''}
-          </p>
+      <section className="p-card p-daily-summary" aria-label="Günlük özet">
+        <h2>{greeting}</h2>
+        <p className="p-muted-copy">New Temizlik Hizmetleri{dateLabel && ` · ${dateLabel}`}</p>
+        <div className="p-summary-row">
+          <p role="status">{quoteSummary}</p>
+          <Link className="p-button" href="/nt-panel/teklif-talepleri">
+            <span>Talepleri görüntüle</span>
+            <ActionArrow />
+          </Link>
         </div>
-        <div
-          className="absolute inset-x-0 bottom-0 h-[3px]"
-          style={{ background: 'linear-gradient(90deg, var(--color-primary), var(--color-secondary))' }}
-        />
+      </section>
+
+      <div className="p-metrics">
+        {metrics.map(({ key, label }) => (
+          <div key={key} className="p-card p-metric">
+            <span>{label}</span>
+            <strong>{data?.[key] ?? '—'}</strong>
+          </div>
+        ))}
       </div>
 
-      {data && (
-        <div className="mx-auto max-w-6xl space-y-8 px-5 py-8 sm:px-8">
-          {/* Genel istatistikler */}
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--text-muted)' }}>
-              <FolderOpen size={14} style={{ color: 'var(--color-primary)' }} />
-              Genel İstatistikler
-            </p>
-            <div
-              className="relative flex flex-col overflow-hidden rounded-2xl shadow-md sm:flex-row"
-              style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-            >
-              <Link
-                href="/nt-panel/blog"
-                className="flex-1 border-b px-6 py-5 transition-colors hover:bg-[rgba(127,191,58,0.06)] sm:border-r sm:border-b-0 sm:px-7 sm:py-6"
-                style={dividerBorder}
-              >
-                <p className="text-5xl font-bold" style={{ color: 'var(--color-primary)', fontFamily: "'Rajdhani', sans-serif" }}>
-                  {data.blogCount}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-base" style={{ color: 'var(--text-muted)' }}>
-                  <FileText size={14} style={{ color: 'var(--color-secondary-dark)' }} /> Blog Yazısı
-                </p>
-              </Link>
-
-              <Link
-                href="/nt-panel/sss"
-                className="flex-1 border-b px-6 py-5 transition-colors hover:bg-[rgba(127,191,58,0.06)] sm:border-r sm:border-b-0 sm:px-7 sm:py-6"
-                style={dividerBorder}
-              >
-                <p className="text-5xl font-bold" style={{ color: 'var(--color-primary)', fontFamily: "'Rajdhani', sans-serif" }}>
-                  {data.faqCount}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-base" style={{ color: 'var(--text-muted)' }}>
-                  <HelpCircle size={14} style={{ color: 'var(--color-secondary-dark)' }} /> S.S.S.
-                </p>
-              </Link>
-
-              <Link
-                href="/nt-panel/referanslar"
-                className="flex-1 border-b px-6 py-5 transition-colors hover:bg-[rgba(127,191,58,0.06)] sm:border-r sm:border-b-0 sm:px-7 sm:py-6"
-                style={dividerBorder}
-              >
-                <p className="text-5xl font-bold" style={{ color: 'var(--color-primary)', fontFamily: "'Rajdhani', sans-serif" }}>
-                  {data.referenceCount}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-base" style={{ color: 'var(--text-muted)' }}>
-                  <Images size={14} style={{ color: 'var(--color-secondary-dark)' }} /> Referans
-                </p>
-              </Link>
-
-              <Link
-                href="/nt-panel/teklif-talepleri"
-                className="flex-1 border-b px-6 py-5 transition-colors hover:bg-[rgba(127,191,58,0.06)] sm:border-r sm:border-b-0 sm:px-7 sm:py-6"
-                style={dividerBorder}
-              >
-                <p className="text-5xl font-bold" style={{ color: 'var(--color-primary)', fontFamily: "'Rajdhani', sans-serif" }}>
-                  {data.pendingQuotes}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-base" style={{ color: 'var(--text-muted)' }}>
-                  <Inbox size={14} style={{ color: 'var(--color-secondary-dark)' }} /> Bekleyen Teklif
-                </p>
-              </Link>
-
-              <Link
-                href="/nt-panel/loglar"
-                className="flex-1 px-6 py-5 transition-colors hover:bg-[rgba(127,191,58,0.06)] sm:px-7 sm:py-6"
-              >
-                <p
-                  className="text-5xl font-bold"
-                  style={{ color: data.errors24h > 0 ? '#e74c3c' : 'var(--color-primary)', fontFamily: "'Rajdhani', sans-serif" }}
-                >
-                  {data.errors24h}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-base" style={{ color: 'var(--text-muted)' }}>
-                  <AlertCircle size={14} style={{ color: data.errors24h > 0 ? '#e74c3c' : 'var(--color-secondary-dark)' }} /> Son 24s Hata
-                </p>
-              </Link>
-            </div>
-          </div>
-
-          {/* Hızlı işlemler */}
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--text-muted)' }}>
-              <Zap size={14} style={{ color: 'var(--color-primary)' }} />
-              Hızlı İşlemler
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Link
-                href="/nt-panel/blog/yeni"
-                className="group relative flex min-h-[90px] items-center overflow-hidden rounded-2xl px-6 py-5 shadow-md transition-all duration-200 hover:scale-[1.02] hover:shadow-xl active:scale-[0.98]"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderLeft: '4px solid var(--color-primary)' }}
-              >
-                <FileText
-                  size={90}
-                  className="pointer-events-none absolute -right-3 -bottom-4 opacity-10"
-                  style={{ color: 'var(--color-primary)' }}
-                />
-                <div className="relative z-10">
-                  <p className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--text-primary)' }}>
-                    Yeni Blog Yazısı <Plus size={16} />
-                  </p>
-                  <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>Ekle ve yayınla</p>
-                </div>
-              </Link>
-
-              <Link
-                href="/nt-panel/referanslar/yeni"
-                className="group relative flex min-h-[90px] items-center overflow-hidden rounded-2xl px-6 py-5 shadow-md transition-all duration-200 hover:scale-[1.02] hover:shadow-xl active:scale-[0.98]"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderLeft: '4px solid var(--color-primary)' }}
-              >
-                <Images
-                  size={90}
-                  className="pointer-events-none absolute -right-3 -bottom-4 opacity-10"
-                  style={{ color: 'var(--color-primary)' }}
-                />
-                <div className="relative z-10">
-                  <p className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--text-primary)' }}>
-                    Yeni Referans <Plus size={16} />
-                  </p>
-                  <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>Logo ekle</p>
-                </div>
-              </Link>
-
-              <Link
-                href="/nt-panel/teklif-talepleri"
-                className="group relative flex min-h-[90px] items-center overflow-hidden rounded-2xl px-6 py-5 shadow-md transition-all duration-200 hover:scale-[1.02] hover:shadow-xl active:scale-[0.98]"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderLeft: '4px solid var(--color-primary)' }}
-              >
-                <Inbox
-                  size={90}
-                  className="pointer-events-none absolute -right-3 -bottom-4 opacity-10"
-                  style={{ color: 'var(--color-primary)' }}
-                />
-                <div className="relative z-10">
-                  <p className="font-bold" style={{ color: 'var(--text-primary)' }}>Teklif Talepleri</p>
-                  <p className="mt-0.5 text-sm" style={{ color: 'var(--text-muted)' }}>Gelen talepleri yönet</p>
-                </div>
-              </Link>
-            </div>
-          </div>
+      <section className="p-quick-actions" aria-labelledby="panel-quick-actions">
+        <h2 id="panel-quick-actions">Hızlı işlemler</h2>
+        <div className="p-quick-grid">
+          {quickActions.map(({ title, description, label, href }) => (
+            <Link key={href} href={href} className="p-card p-quick-card">
+              <h3>{title}</h3>
+              <p className="p-muted-copy">{description}</p>
+              <span className="p-text-link">
+                <span>{label}</span>
+                <ActionArrow />
+              </span>
+            </Link>
+          ))}
         </div>
-      )}
+      </section>
+
+      <div className="p-dashboard-bottom">
+        <section className="p-card p-detail-card">
+          <h2>İçerik yönetimi</h2>
+          <ul className="p-content-links">
+            {contentLinks.map(({ label, key, unit, href }) => (
+              <li key={href}>
+                <Link href={href}>
+                  <span>{label}</span>
+                  {data && <span className="p-muted-copy">{data[key]} {unit}</span>}
+                  <ActionArrow />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="p-card p-detail-card">
+          <h2>Hesap güvenliği</h2>
+          {twoFaEnabled !== null && (
+            <>
+              <p className={`p-security-status${twoFaEnabled ? ' p-security-status-enabled' : ''}`}>
+                {twoFaEnabled ? 'İki faktörlü doğrulama etkin' : 'İki faktörlü doğrulama devre dışı'}
+              </p>
+              <p className="p-muted-copy">
+                {twoFaEnabled ? 'Hesabınız ek bir güvenlik katmanıyla korunuyor.' : 'Hesabınıza ek bir güvenlik katmanı ekleyin.'}
+              </p>
+            </>
+          )}
+          <Link className="p-button" href="/nt-panel/guvenlik">
+            <span>Güvenlik ayarlarına git</span>
+            <ActionArrow />
+          </Link>
+        </section>
+      </div>
     </div>
   )
 }

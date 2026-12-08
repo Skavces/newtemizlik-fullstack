@@ -1,5 +1,12 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { Inter } from 'next/font/google'
+import './panel.css'
+
+const inter = Inter({
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600'],
+})
 
 // Panelin tamamı için ortak metadata — arama motorları hiçbir /nt-panel
 // sayfasını indekslemesin. Bilerek burası /nt-panel'in indekslenmemesini
@@ -14,5 +21,5 @@ export const metadata: Metadata = {
 }
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
-  return <div className="nt-panel-scope">{children}</div>
+  return <div className={`nt-panel-scope ${inter.className}`}>{children}</div>
 }

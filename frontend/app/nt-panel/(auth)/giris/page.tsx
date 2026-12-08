@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, type FormEvent } from 'react'
 import Image from 'next/image'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { login, verify2fa } from '@/lib/panelApi'
 import { isApiError } from '@/lib/errors'
 
@@ -99,30 +99,23 @@ export default function GirisPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4" style={{ background: 'var(--bg-alt)' }}>
-      <div
-        className="w-full max-w-sm rounded-2xl p-8 shadow-lg"
-        style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-      >
-        <div className="mb-8 flex flex-col items-center">
-          <Image src="/logo.png" alt="New Temizlik" width={1080} height={1015} className="h-24 w-auto object-contain" />
-          <p className="mt-3 text-sm" style={{ color: 'var(--text-muted)' }}>
-            Yönetim Paneli
-          </p>
+    <main className="p-login">
+      <div className="p-card p-login-card">
+        <div className="p-login-brand">
+          <Image src="/panel/logo-mark.webp" alt="New Temizlik" width={72} height={72} unoptimized priority />
+          <h1 className="text-sm font-semibold">Yönetim paneli</h1>
         </div>
 
         {step === 'credentials' ? (
           <form onSubmit={handleCredentials} className="space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Kullanıcı Adı
-              </label>
+              <label htmlFor="panel-username" className="p-login-label">Kullanıcı Adı</label>
               <input
+                id="panel-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-                style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)' }}
+                className="p-login-input"
                 required
                 autoFocus
                 autoComplete="username"
@@ -130,68 +123,52 @@ export default function GirisPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Şifre
-              </label>
+              <label htmlFor="panel-password" className="p-login-label">Şifre</label>
               <div className="relative">
                 <input
+                  id="panel-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg px-3 py-2.5 pr-10 text-sm outline-none"
-                  style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)' }}
+                  className="p-login-input p-login-password"
                   required
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--text-muted)' }}
-                  tabIndex={-1}
+                  className="p-login-password-toggle"
+                  aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
 
-            <label className="flex cursor-pointer select-none items-center gap-2">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={remember}
                 onChange={(e) => setRemember(e.target.checked)}
-                style={{ accentColor: 'var(--color-primary)', width: '16px', height: '16px' }}
               />
-              <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Beni hatırla
-              </span>
+              Beni hatırla
             </label>
 
-            {error && (
-              <p className="rounded-lg px-3 py-2 text-sm" style={{ color: '#e74c3c', background: 'rgba(231,76,60,0.08)' }}>
-                {error}
-              </p>
-            )}
+            {error && <p className="p-login-error" role="alert">{error}</p>}
 
             <button
               type="submit"
               disabled={loading || rateLimited}
-              className="w-full rounded-lg py-2.5 font-bold text-white transition-opacity disabled:opacity-60"
-              style={{ background: 'var(--color-primary)' }}
+              className="p-button p-button-primary w-full"
             >
               {loading ? 'Giriş yapılıyor...' : rateLimited ? 'Lütfen bekleyin...' : 'Giriş Yap'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerify2fa} className="space-y-4">
-            <div className="mb-2 flex flex-col items-center text-center">
-              <div className="mb-3 rounded-full p-3" style={{ background: 'rgba(127,191,58,0.1)' }}>
-                <ShieldCheck size={24} style={{ color: 'var(--color-primary)' }} />
-              </div>
-              <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                İki Faktörlü Doğrulama
-              </p>
-              <p className="mt-1 text-xs" style={{ color: 'var(--text-faint)' }}>
+            <div className="text-center">
+              <h2 className="text-sm font-semibold">İki Faktörlü Doğrulama</h2>
+              <p id="panel-otp-help" className="p-muted-copy mt-1">
                 Authenticator uygulamanızdaki 6 haneli kodu girin
               </p>
             </div>
@@ -205,22 +182,18 @@ export default function GirisPage() {
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
-              className="w-full rounded-lg py-3 text-center font-mono text-2xl outline-none"
-              style={{ border: '1.5px solid var(--border-subtle)', background: 'var(--bg-body)', color: 'var(--text-primary)', letterSpacing: '0.5em' }}
+              className="p-login-input p-otp-input"
+              aria-label="Doğrulama kodu"
+              aria-describedby="panel-otp-help"
               required
             />
 
-            {error && (
-              <p className="rounded-lg px-3 py-2 text-sm" style={{ color: '#e74c3c', background: 'rgba(231,76,60,0.08)' }}>
-                {error}
-              </p>
-            )}
+            {error && <p className="p-login-error" role="alert">{error}</p>}
 
             <button
               type="submit"
               disabled={loading || rateLimited || otpCode.length !== 6}
-              className="w-full rounded-lg py-2.5 font-bold text-white transition-opacity disabled:opacity-60"
-              style={{ background: 'var(--color-primary)' }}
+              className="p-button p-button-primary w-full"
             >
               {loading ? 'Doğrulanıyor...' : rateLimited ? 'Lütfen bekleyin...' : 'Doğrula'}
             </button>
@@ -232,14 +205,13 @@ export default function GirisPage() {
                 setError('')
                 setOtpCode('')
               }}
-              className="w-full text-sm"
-              style={{ color: 'var(--text-faint)' }}
+              className="p-muted-copy w-full"
             >
               ← Geri dön
             </button>
           </form>
         )}
       </div>
-    </div>
+    </main>
   )
 }

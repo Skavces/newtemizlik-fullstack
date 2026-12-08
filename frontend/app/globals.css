@@ -207,44 +207,6 @@
     box-shadow: var(--shadow-md);
   }
 
-  /* Admin sidebar — AdminShell.tsx nav link'leri (desktop + mobil, aynı class'lar) */
-  .panel-sidebar {
-    box-shadow: var(--shadow-sm);
-  }
-  .panel-sidebar-brand {
-    position: relative;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .panel-sidebar-brand::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 3px;
-    background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
-  }
-  .panel-nav-link {
-    color: var(--text-secondary);
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-  .panel-nav-link svg {
-    color: var(--color-secondary-dark);
-    transition: color 0.2s ease;
-  }
-  .panel-nav-link:hover {
-    background: rgba(127, 191, 58, 0.08);
-    color: var(--text-primary);
-  }
-  .panel-nav-link--active,
-  .panel-nav-link--active:hover {
-    background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
-    color: #fff;
-    box-shadow: var(--shadow-sm);
-  }
-  .panel-nav-link--active svg {
-    color: #fff;
-  }
   /* AdminStatCard hover */
   .panel-stat-card {
     transition: box-shadow 0.2s ease;

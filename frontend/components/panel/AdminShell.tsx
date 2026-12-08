@@ -1,157 +1,210 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import {
-  LayoutDashboard,
-  BarChart3,
-  FileText,
-  HelpCircle,
-  Images,
-  Inbox,
-  ScrollText,
-  ShieldCheck,
-  Bot,
-  Menu,
-  X,
-  LogOut,
-  ExternalLink,
-  type LucideIcon,
-} from 'lucide-react'
 import { logout } from '@/lib/panelApi'
 import { useToast } from './ToastProvider'
 
-interface NavItem {
-  href: string
-  label: string
-  icon: LucideIcon
-  match: (pathname: string) => boolean
+const NAV = [
+  {
+    label: 'GENEL',
+    items: [
+      { href: '/nt-panel', label: 'Ana sayfa', icon: 'home' },
+      { href: '/nt-panel/analitik', label: 'Analitik', icon: 'chart' },
+    ],
+  },
+  {
+    label: 'YÖNETİM',
+    items: [
+      { href: '/nt-panel/blog', label: 'Blog', icon: 'file' },
+      { href: '/nt-panel/sss', label: 'S.S.S.', icon: 'help' },
+      { href: '/nt-panel/referanslar', label: 'Referanslar', icon: 'image' },
+      { href: '/nt-panel/teklif-talepleri', label: 'Teklif talepleri', icon: 'inbox' },
+      { href: '/nt-panel/chatbot', label: 'Chatbot', icon: 'chat' },
+    ],
+  },
+  {
+    label: 'SİSTEM',
+    items: [
+      { href: '/nt-panel/loglar', label: 'Loglar', icon: 'log' },
+      { href: '/nt-panel/guvenlik', label: 'Güvenlik', icon: 'shield' },
+    ],
+  },
+]
+
+function PanelIcon({ name }: { name: string }) {
+  return <span aria-hidden="true" className="p-icon" style={{ '--icon': `url(/panel/icons/${name}.svg)` } as CSSProperties} />
 }
 
-const NAV: NavItem[] = [
-  { href: '/nt-panel', label: 'Ana Sayfa', icon: LayoutDashboard, match: (p) => p === '/nt-panel' },
-  { href: '/nt-panel/analitik', label: 'Analitik', icon: BarChart3, match: (p) => p.startsWith('/nt-panel/analitik') },
-  { href: '/nt-panel/blog', label: 'Blog', icon: FileText, match: (p) => p.startsWith('/nt-panel/blog') },
-  { href: '/nt-panel/sss', label: 'S.S.S.', icon: HelpCircle, match: (p) => p.startsWith('/nt-panel/sss') },
-  { href: '/nt-panel/referanslar', label: 'Referanslar', icon: Images, match: (p) => p.startsWith('/nt-panel/referanslar') },
-  { href: '/nt-panel/teklif-talepleri', label: 'Teklif Talepleri', icon: Inbox, match: (p) => p.startsWith('/nt-panel/teklif-talepleri') },
-  { href: '/nt-panel/chatbot', label: 'Chatbot', icon: Bot, match: (p) => p.startsWith('/nt-panel/chatbot') },
-  { href: '/nt-panel/loglar', label: 'Loglar', icon: ScrollText, match: (p) => p.startsWith('/nt-panel/loglar') },
-  { href: '/nt-panel/guvenlik', label: 'Güvenlik', icon: ShieldCheck, match: (p) => p.startsWith('/nt-panel/guvenlik') },
-]
+function Sidebar({
+  activeHref,
+  username,
+  onNavigate,
+  onLogout,
+}: {
+  activeHref?: string
+  username: string
+  onNavigate?: () => void
+  onLogout: () => void
+}) {
+  return (
+    <div className="p-sidebar">
+      <Link href="/nt-panel" className="p-brand" onClick={onNavigate}>
+        <Image src="/panel/logo-mark.webp" alt="" width={48} height={48} unoptimized priority />
+        <span>
+          <strong>New Temizlik</strong>
+          <span>Yönetim paneli</span>
+        </span>
+      </Link>
+
+      <nav className="p-sidebar-nav" aria-label="Yönetim paneli">
+        {NAV.map((group) => (
+          <div key={group.label} className="p-nav-group">
+            <p>{group.label}</p>
+            {group.items.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="p-nav-link"
+                aria-current={activeHref === item.href ? 'page' : undefined}
+                onClick={onNavigate}
+              >
+                <PanelIcon name={item.icon} />
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      <div className="p-sidebar-footer">
+        <a href="/" target="_blank" rel="noopener noreferrer" className="p-sidebar-action">
+          <PanelIcon name="external" />
+          Siteyi gör
+        </a>
+        <button type="button" onClick={onLogout} className="p-sidebar-action" aria-label={`Çıkış yap (${username})`}>
+          <PanelIcon name="exit" />
+          Çıkış yap
+        </button>
+      </div>
+    </div>
+  )
+}
 
 export default function AdminShell({ username, children }: { username: string; children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { showToast } = useToast()
   const [mobileOpen, setMobileOpen] = useState(false)
-  // Ana sayfa (dashboard) tam genişlikte bir hero banner kullanıyor —
-  // burada standart main padding'i uygulanmaz, sayfa kendi iç boşluğunu kendi verir.
-  const isDashboard = pathname === '/nt-panel'
+  const drawerRef = useRef<HTMLDialogElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const activeItem = NAV.flatMap((group) => group.items).find(({ href }) =>
+    href === '/nt-panel' ? pathname === href : pathname.startsWith(href),
+  )
+
+  useEffect(() => {
+    drawerRef.current?.close()
+  }, [pathname])
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 64rem)')
+    const closeOnDesktop = () => {
+      if (desktop.matches) drawerRef.current?.close()
+    }
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => desktop.removeEventListener('change', closeOnDesktop)
+  }, [])
 
   async function handleLogout() {
     try {
       await logout()
     } catch {
-      // panelFetch zaten 401'i girişe yönlendiriyor; burada sessiz geçilir
+      // panelFetch handles expired sessions.
     }
     router.push('/nt-panel/giris')
   }
 
+  function closeDrawer() {
+    drawerRef.current?.close()
+  }
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden lg:flex-row" style={{ background: 'var(--bg-alt)' }}>
-      {/* Desktop sidebar */}
-      <aside className="panel-sidebar hidden w-64 shrink-0 flex-col lg:flex" style={{ background: 'var(--bg-card)' }}>
-        <div className="panel-sidebar-brand flex items-center justify-center px-6 py-4 sm:h-52">
-          <Link href="/nt-panel" className="block">
-            <Image src="/logo.png" alt="New Temizlik" width={1080} height={1015} priority className="h-44 w-auto object-contain" />
-          </Link>
-        </div>
-        <nav className="flex-1 overflow-auto p-3">
-          {NAV.map((item) => {
-            const active = item.match(pathname)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`panel-nav-link mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? 'panel-nav-link--active' : ''}`}
-              >
-                <item.icon size={16} />
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-        <div className="p-3" style={{ borderTop: '1px solid var(--border-subtle)' }}>
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="panel-nav-link mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <ExternalLink size={16} />
-            Siteyi Gör
-          </a>
-          <button
-            onClick={handleLogout}
-            className="panel-nav-link flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium"
-            style={{ color: '#e74c3c' }}
-          >
-            <LogOut size={16} />
-            Çıkış
-          </button>
-        </div>
+    <div className="p-shell">
+      <aside className="p-desktop-sidebar">
+        <Sidebar activeHref={activeItem?.href} username={username} onLogout={handleLogout} />
       </aside>
 
-      {/* Mobile topbar */}
-      <header
-        className="flex h-14 items-center justify-between px-4 lg:hidden"
-        style={{ background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)' }}
-      >
-        <Link href="/nt-panel" className="block">
-          <Image src="/logo.png" alt="New Temizlik" width={1080} height={1015} priority className="h-9 w-auto object-contain" />
-        </Link>
-        <button onClick={() => setMobileOpen((v) => !v)} style={{ color: 'var(--text-muted)' }} aria-label="Menü">
-          {mobileOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
-      </header>
-      {mobileOpen && (
-        <nav className="flex flex-col p-3 lg:hidden" style={{ background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)' }}>
-          {NAV.map((item) => {
-            const active = item.match(pathname)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`panel-nav-link mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium ${active ? 'panel-nav-link--active' : ''}`}
-              >
-                <item.icon size={16} />
-                {item.label}
-              </Link>
-            )
-          })}
-          <button
-            onClick={() => {
-              setMobileOpen(false)
-              handleLogout()
-              showToast('success', 'Çıkış yapıldı')
-            }}
-            className="panel-nav-link mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium"
-            style={{ color: '#e74c3c' }}
-          >
-            <LogOut size={16} />
-            Çıkış ({username})
-          </button>
-        </nav>
-      )}
+      <div className="p-workspace">
+        <header className="p-topbar">
+          <div className="p-mobile-brand">
+            <button
+              ref={toggleRef}
+              type="button"
+              className="p-menu-toggle"
+              aria-label="Menüyü aç"
+              aria-expanded={mobileOpen}
+              aria-controls="panel-drawer"
+              onClick={(event) => {
+                event.currentTarget.focus()
+                drawerRef.current?.showModal()
+                setMobileOpen(true)
+              }}
+            >
+              <span aria-hidden="true" />
+            </button>
+            <Link href="/nt-panel">
+              <Image src="/panel/logo-mark.webp" alt="" width={32} height={32} unoptimized priority />
+              New Temizlik
+            </Link>
+          </div>
 
-      <div className="flex-1 overflow-auto" style={{ background: 'var(--bg-body)' }}>
-        <main className={isDashboard ? '' : 'mx-auto max-w-6xl px-5 py-8 sm:px-8'}>{children}</main>
+          <nav className="p-breadcrumb" aria-label="Geçerli bölüm">
+            <span>Yönetim</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="location">{activeItem?.label ?? 'Yönetim paneli'}</span>
+          </nav>
+
+          <a href="/" target="_blank" rel="noopener noreferrer" className="p-site-link" aria-label="newtemizlik.com">
+            <span className="p-site-link-label">newtemizlik.com</span>
+            <PanelIcon name="external-sm" />
+          </a>
+        </header>
+
+        <div className="p-content-scroll">
+          <main className="p-main">{children}</main>
+        </div>
       </div>
+
+      <dialog
+        ref={drawerRef}
+        id="panel-drawer"
+        className="p-drawer"
+        aria-label="Yönetim menüsü"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeDrawer()
+        }}
+        onClose={(event) => {
+          if (event.currentTarget.open) return
+          setMobileOpen(false)
+          toggleRef.current?.focus()
+        }}
+      >
+        <button type="button" className="p-drawer-close" aria-label="Menüyü kapat" onClick={closeDrawer}>
+          <span aria-hidden="true">×</span>
+        </button>
+        <Sidebar
+          activeHref={activeItem?.href}
+          username={username}
+          onNavigate={closeDrawer}
+          onLogout={() => {
+            closeDrawer()
+            void handleLogout()
+            showToast('success', 'Çıkış yapıldı')
+          }}
+        />
+      </dialog>
     </div>
   )
 }
