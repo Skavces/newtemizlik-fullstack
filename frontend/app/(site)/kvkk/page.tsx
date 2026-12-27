@@ -52,7 +52,7 @@ export default function KvkkPage() {
           <p>
             Adres: Atatürk Mah. İzgin Sk. No:4 Soma/Manisa
             <br />
-            E-posta: info@newtemizlik.com.tr
+            E-posta: info@newtemizlik.com
             <br />
             Telefon: +90 530 473 87 93
           </p>
@@ -130,7 +130,7 @@ export default function KvkkPage() {
           </ul>
           <p>
             haklarına sahipsiniz. Bu haklarınıza ilişkin taleplerinizi{' '}
-            <a href="mailto:info@newtemizlik.com.tr">info@newtemizlik.com.tr</a> adresine
+            <a href="mailto:info@newtemizlik.com">info@newtemizlik.com</a> adresine
             yazılı olarak iletebilirsiniz.
           </p>
         </div>
